@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Voice Khata - pitch deck</title>
+<style>
+  @page { size: 1280px 720px; margin: 0; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Segoe UI", system-ui, sans-serif; color: #1b1b1b; }
+  section { width: 1280px; height: 720px; padding: 64px 80px; page-break-after: always; position: relative; background: #fffdf7; }
+  section:last-child { page-break-after: auto; }
+  h1 { font-size: 64px; margin: 0 0 16px; }
+  h2 { font-size: 40px; margin: 0 0 28px; color: #7a3e00; }
+  p, li { font-size: 24px; line-height: 1.45; }
+  ul { padding-left: 28px; margin: 0; }
+  li { margin-bottom: 10px; }
+  .sub { font-size: 28px; color: #555; }
+  .quote { font-size: 30px; background: #fff1d6; border-left: 8px solid #e08a00; padding: 18px 24px; margin: 24px 0; }
+  .foot { position: absolute; bottom: 28px; left: 80px; right: 80px; font-size: 16px; color: #888; display: flex; justify-content: space-between; }
+  table { border-collapse: collapse; width: 100%; font-size: 22px; }
+  td, th { border-bottom: 1px solid #e4d8c2; padding: 10px 12px; text-align: left; vertical-align: top; }
+  th { color: #7a3e00; }
+  .cover { background: #2b1a05; color: #fff6e6; }
+  .cover h1 { color: #ffd27a; }
+  .cover .sub { color: #f1dcb4; }
+</style>
+</head>
+<body>
+
+<section class="cover">
+  <h1>Voice Khata</h1>
+  <p class="sub">A khata you talk to, for kirana shops.</p>
+  <p class="quote" style="color:#2b1a05">"Ramesh ka 340 udhar, kal 200 diya tha."</p>
+  <p class="sub">Theme: Livelihoods and small business</p>
+  <p class="sub">Team qTees: Atishay Jain, Archi Kanungo</p>
+  <div class="foot"><span>Live: voice-khata-gray.vercel.app</span><span>Code: github.com/Atishyy27/voice-khata</span></div>
+</section>
+
+<section>
+  <h2>The problem</h2>
+  <ul>
+    <li>Kirana shopkeepers give goods on udhar all day. The customer says "likh lena".</li>
+    <li>The shopkeeper has to stop, find the notebook and write, often while serving someone else.</li>
+    <li>Entries get missed or written later from memory.</li>
+    <li>At month end the notebook and the customer's memory do not match, and that turns into an argument.</li>
+    <li>Ledger apps ask for names, amounts and dates in small boxes: slower than the notebook at a busy counter.</li>
+  </ul>
+  <div class="foot"><span>Voice Khata</span><span>2</span></div>
+</section>
+
+<section>
+  <h2>Who it is for</h2>
+  <ul>
+    <li>Owners and helpers at small kirana and general stores, at the counter, through the day.</li>
+    <li>A low-end Android phone with Chrome; no laptop, no typing.</li>
+    <li>They speak Hindi, Hinglish, Kannada or English, often mixed in one sentence, with local accents.</li>
+    <li>India has roughly 13 million kirana stores (published estimates range from 12 to 20 million). Not all give udhar; for those that do, the khata is daily work.</li>
+  </ul>
+  <div class="foot"><span>Store count: common published estimate, not our measurement</span><span>3</span></div>
+</section>
+
+<section>
+  <h2>One flow, end to end</h2>
+  <table>
+    <tr><th>Shopkeeper says</th><th>Voice Khata does</th></tr>
+    <tr><td>"Ramesh ka 340 udhar likho"</td><td>Two customers are called Ramesh, so it asks which one before writing anything</td></tr>
+    <tr><td>"Sharma ji wale"</td><td>Adds 340 udhar to Ramesh Sharma and reads back his new balance</td></tr>
+    <tr><td>"Nahi, chaar sau tees"</td><td>Fixes the entry it just wrote to 430</td></tr>
+    <tr><td>"Anil ka 500 udhar, kal 200 diya tha"</td><td>Two entries: 500 udhar today, 200 jama dated yesterday</td></tr>
+    <tr><td>"Aaj kitna udhar gaya?"</td><td>Says today's total credit and the number of entries</td></tr>
+  </table>
+  <p>Replies come back by voice and on screen, in the language just spoken.</p>
+  <div class="foot"><span>Replies written for 10 languages; Hindi, English and Kannada run end to end; none checked by a native speaker yet</span><span>4</span></div>
+</section>
+
+<section>
+  <h2>What it depends on</h2>
+  <table>
+    <tr><th>Part</th><th>What we use</th><th>Needs</th></tr>
+    <tr><td>Speech to text</td><td>Gnani Prisma v3.0, streaming</td><td>GNANI_API_KEY</td></tr>
+    <tr><td>Understanding the sentence</td><td>An LLM turns it into an intent (amount, customer, udhar or jama)</td><td>GROQ_API_KEY</td></tr>
+    <tr><td>Speaking back</td><td>Gnani Timbre v3.0, stock voice</td><td>GNANI_API_KEY</td></tr>
+    <tr><td>Server</td><td>Node WebSocket relay; the browser never sees a key</td><td>docker compose up</td></tr>
+    <tr><td>The khata</td><td>Saved on the phone (IndexedDB); the server writes nothing to disk. Audio and text go to Gnani and the LLM only to process the turn</td><td>nothing</td></tr>
+  </table>
+  <p>The app starts with no keys and the page loads; speaking needs the two keys in .env.local.</p>
+  <div class="foot"><span>Voice Khata</span><span>5</span></div>
+</section>
+
+<section>
+  <h2>Launch plan</h2>
+  <ul>
+    <li><b>Pilot, 2 weeks:</b> five shopkeepers in Indore use it next to their notebook.</li>
+    <li><b>It works if:</b> 8 of 10 notebook entries are also in Voice Khata, fewer than 1 in 10 needs a correction, and at least 3 of the 5 still use it in week two.</li>
+    <li><b>Then:</b> native speakers check every language before it is offered to shops.</li>
+    <li><b>Main risk:</b> a noisy shop writes a wrong amount and trust breaks. That is why every entry is read back with the new balance, it asks when a name is unclear, and a wrong entry is fixed by voice.</li>
+  </ul>
+  <div class="foot"><span>Voice Khata</span><span>6</span></div>
+</section>
+
+</body>
+</html>
