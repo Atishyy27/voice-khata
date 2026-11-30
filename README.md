@@ -12,7 +12,7 @@ page loads, but speaking does not work.
 
 ## History
 
-The app was first built in Nov 2026 for BolBharat (Gnani x HackBriven), track PS2. For this round we added:
+The app was first built in Nov 2026 for BolBharat (Gnani x HackBriven), track PS2. Much of it was built by voice: prompts to the coding assistant were dictated with Wispr Flow. For this round we added:
 
 - Docker, and a start with no keys.
 - Asking before creating a new customer.
