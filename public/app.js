@@ -70,6 +70,9 @@ let pendingTimer = 0;
 // A spoken turn the server never answers (seen on a stalled laptop link, 22 Nov): the server replies within about
 // 4.2 s even when it hears nothing, so 8 s of silence after release means the link is gone.
 let turnTimer = 0;
+// True from the moment a turn is sent until the server's reply starts ("say") or it errors. If the socket closes
+// while this is true, the entry may not have been saved, and the thread says so.
+let inFlight = false;
 let held = false;
 let talking = false;
 let sending = false;
@@ -204,6 +207,17 @@ function newTurn(typed, text = "") {
   return turn;
 }
 
+const DROPPED_TEXT = "नेटवर्क टूट गया। यह एंट्री अभी सेव नहीं हुई, फिर से बोलिए।";
+
+function showDropped() {
+  const t = cur();
+  if (t.reply.textContent === "-") t.bot.hidden = true;
+  const line = el("div", "netline", DROPPED_TEXT);
+  line.setAttribute("role", "alert");
+  t.root.append(line);
+  scrollThread();
+}
+
 function paint(fresh, allStable) {
   const heard = box();
   const n = shownWords.length;
@@ -328,6 +342,10 @@ function connect() {
   sock.onclose = (ev) => {
     if (sock !== ws) return;
     log("ws_close", { code: ev.code });
+    if (inFlight) {
+      inFlight = false;
+      showDropped();
+    }
     ready = false;
     held = false;
     sending = false;
@@ -400,6 +418,7 @@ function onMessage(ev) {
       break;
     }
     case "say": {
+      inFlight = false;
       clearTimeout(turnTimer);
       const t = cur();
       talk.classList.remove("busy");
@@ -431,6 +450,7 @@ function onMessage(ev) {
       toast(m.ok ? "शीट में लिखा" : "शीट में नहीं लिख पाए");
       break;
     case "error": {
+      inFlight = false;
       clearTimeout(turnTimer);
       const msg = m.message || "कुछ गड़बड़ हुई";
       talk.classList.remove("busy");
@@ -532,6 +552,7 @@ function release() {
     tailTimer = 0;
     sending = false;
     send({ t: "release" });
+    inFlight = true;
     watchTurn();
   }, TAIL_MS);
 }
@@ -539,6 +560,7 @@ function release() {
 function watchTurn() {
   clearTimeout(turnTimer);
   turnTimer = setTimeout(() => {
+    inFlight = false; // the timeout below already tells the user to speak again
     talk.classList.remove("busy");
     setStatus("नेटवर्क धीमा है, फिर से बोलें", "warn");
     toast("नेटवर्क धीमा है, फिर से बोलें");
@@ -567,10 +589,12 @@ function sendText() {
   queue = [];
   newTurn(true, text);
   send({ t: "text", text });
+  inFlight = true;
   pendingText = text;
   clearTimeout(pendingTimer);
   pendingTimer = setTimeout(() => {
     if (!pendingText) return;
+    inFlight = false; // connect() below replaces the socket, so its close is not reported as a drop
     log("reconnect", { attempt: -1 });
     connect();
   }, 5000);
