@@ -32,7 +32,7 @@ kind:
 - clarify_answer: only when the agent just asked which customer; put what was said in name/nameKey.
 - other: anything else.
 
-amount: whole rupees as a number, read exactly as said. Never add or change digits.
+amount: whole rupees as a number, read exactly as said. Never add or change digits. If no amount was said, 0.
 dayOffset: 0 = today. kal with past tense (diya tha, gaya tha, liya tha) = -1. parso = -2. Unsure = 0.
 note: a short summary (max 80 characters) of the reason or story given for that entry, in the words and script spoken ("shaadi ke liye kapda", "cheeni, chawal"). "" if none. Never put the amount or name in the note.
 name: the customer name as spoken. nameKey: the same name in lowercase Latin letters (ramesh, sita).
@@ -189,10 +189,10 @@ export function toIntent(raw: any): Intent {
       const a = amount(e?.amount);
       const d = direction(e?.direction);
       const k = key(e?.nameKey || e?.name);
-      if (!a || !d || !k) continue;
+      if (!d || !k) continue;
       const off = Number(e?.dayOffset);
       const note = String(e?.note ?? "").trim().slice(0, 80);
-      entries.push({ name: String(e.name || e.nameKey), nameKey: k, amount: a, direction: d, dayOffset: Number.isFinite(off) ? Math.max(-7, Math.min(0, Math.round(off))) : 0, ...(note ? { note } : {}) });
+      entries.push({ name: String(e.name || e.nameKey), nameKey: k, amount: a ?? 0, direction: d, dayOffset: Number.isFinite(off) ? Math.max(-7, Math.min(0, Math.round(off))) : 0, ...(note ? { note } : {}) });
     }
     if (!entries.length) return { kind: "other" };
     intent.entries = entries;

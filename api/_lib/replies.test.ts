@@ -106,6 +106,7 @@ describe("every reply in every language", () => {
     { key: "nothing_to_remove" },
     { key: "ask_new_customer", names: ["Pinky"] },
     { key: "cancelled" },
+    { key: "ask_amount" },
   ];
   it("renders with no leftover slots, no em dash, amounts present", () => {
     for (const l of LANGS) {

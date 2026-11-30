@@ -1,3 +1,4 @@
+import { extractAmount } from "./numbers";
 import type { Customer, Entry, Intent, ParsedEntry, SessionState, TurnResult, Op, Reply } from "./types";
 
 export interface Ctx {
@@ -118,6 +119,14 @@ function runAdd(state: SessionState, intent: Intent, ctx: Ctx, forced?: Customer
     if (r.kind === "many") return ask(state, intent, r.cs);
     if (r.kind === "none") fresh.set(key, p.name);
     resolved.push(r.kind === "one" ? r.c : { name: p.name, nameKey: key });
+  }
+  if (parsed.some((p) => !(p.amount > 0))) {
+    const held = parsed.map((p, i) => ({ ...p, name: resolved[i].name, nameKey: resolved[i].nameKey }));
+    return {
+      ops: [],
+      reply: { key: "ask_amount" },
+      state: withState(state, { pending: { intent: { ...intent, entries: held }, candidates: [], ask: "amount" } }),
+    };
   }
   if (fresh.size && !create) {
     // Held with the resolved names, so a "which Ramesh" answer is not lost while this waits.
@@ -255,13 +264,22 @@ export function yesNo(text: string): boolean | null {
   return yes === no ? null : yes;
 }
 
-// A short reply to a held question (new customer?) is read here, without asking the LLM. null = not for us.
+// A short reply to a held question (new customer? how much?) is read here, without asking the LLM. null = not for us.
 export function answerPending(state: SessionState, text: string, ctx: Ctx): TurnResult | null {
   const pending = state.pending;
   if (!pending?.ask) return null;
+  const cleared = withState(state, { pending: undefined });
+  if (pending.ask === "amount") {
+    const heard = extractAmount(text);
+    if (heard === null) return yesNo(text) === false ? { ops: [], reply: { key: "cancelled" }, state: cleared } : null;
+    // One number fills the first entry still missing its amount; the next missing one is asked again.
+    const entries = pending.intent.entries ?? [];
+    const at = entries.findIndex((p) => !(p.amount > 0));
+    const filled = entries.map((p, i) => (i === at ? { ...p, amount: heard } : p));
+    return runAdd(cleared, { ...pending.intent, entries: filled }, ctx);
+  }
   const said = yesNo(text);
   if (said === null) return null;
-  const cleared = withState(state, { pending: undefined });
   if (!said) return { ops: [], reply: { key: "cancelled" }, state: cleared };
   return runAdd(cleared, pending.intent, ctx, undefined, true);
 }

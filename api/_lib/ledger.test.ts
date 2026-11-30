@@ -223,6 +223,74 @@ describe("applyIntent correct", () => {
   });
 });
 
+describe("missing amount asks", () => {
+  const noAmt: Intent = {
+    kind: "add",
+    entries: [{ name: "Sita", nameKey: "sita", amount: 0, direction: "credit", dayOffset: 0 }],
+  };
+  it("writes nothing and asks how much", () => {
+    const s = seed();
+    const r = applyIntent(s, noAmt, ctx());
+    expect(r.reply).toEqual({ key: "ask_amount" });
+    expect(r.ops).toEqual([]);
+    expect(r.state.entries).toEqual(s.entries);
+    expect(r.state.pending).toMatchObject({ ask: "amount" });
+  });
+  it("the next utterance with a number completes it", () => {
+    const q = applyIntent(seed(), noAmt, ctx());
+    const r = answerPending(q.state, "teen sau", ctx())!;
+    expect(r.reply).toEqual({ key: "added", items: [{ name: "Sita", amount: 300, direction: "credit", balance: 400 }] });
+    expect(r.state.pending).toBeUndefined();
+    expect(answerPending(q.state, "250", ctx())!.ops[0]).toMatchObject({ entry: { amount: 250 } });
+  });
+  it("an utterance with no number does not complete it", () => {
+    const q = applyIntent(seed(), noAmt, ctx());
+    expect(answerPending(q.state, "Ramesh ka udhaar", ctx())).toBeNull();
+  });
+  it("a no drops it", () => {
+    const q = applyIntent(seed(), noAmt, ctx());
+    const r = answerPending(q.state, "nahi", ctx())!;
+    expect(r.reply).toEqual({ key: "cancelled" });
+    expect(r.state.pending).toBeUndefined();
+    expect(r.ops).toEqual([]);
+  });
+  it("with two entries, nothing is written until every amount is known", () => {
+    const two: Intent = {
+      kind: "add",
+      entries: [
+        { name: "Sita", nameKey: "sita", amount: 50, direction: "credit", dayOffset: 0 },
+        { name: "Sita", nameKey: "sita", amount: 0, direction: "payment", dayOffset: 0 },
+      ],
+    };
+    const q = applyIntent(seed(), two, ctx());
+    expect(q.ops).toEqual([]);
+    const r = answerPending(q.state, "20", ctx())!;
+    expect(r.ops).toHaveLength(2);
+    expect(r.ops[1]).toMatchObject({ entry: { amount: 20, direction: "payment" } });
+  });
+  it("then a new customer is still asked about", () => {
+    const q = applyIntent(
+      seed(),
+      { kind: "add", entries: [{ name: "Pinky", nameKey: "pinky", amount: 0, direction: "credit", dayOffset: 0 }] },
+      ctx(),
+    );
+    const a = answerPending(q.state, "90", ctx())!;
+    expect(a.reply).toEqual({ key: "ask_new_customer", names: ["Pinky"] });
+    expect(answerPending(a.state, "haan", ctx())!.reply).toMatchObject({ key: "added" });
+  });
+  it("keeps a chosen Ramesh while waiting for the amount", () => {
+    const q = applyIntent(
+      twoRameshes(),
+      { kind: "add", entries: [{ name: "Ramesh", nameKey: "ramesh", amount: 0, direction: "credit", dayOffset: 0 }] },
+      ctx(),
+    );
+    expect(q.reply.key).toBe("which");
+    const w = applyIntent(q.state, { kind: "clarify_answer", name: "doodh wale" }, ctx());
+    expect(w.reply).toEqual({ key: "ask_amount" });
+    expect(answerPending(w.state, "100", ctx())!.reply).toMatchObject({ items: [{ name: "Ramesh Doodhwala" }] });
+  });
+});
+
 describe("applyIntent remove_last", () => {
   const add = (s: SessionState) =>
     applyIntent(

@@ -7,6 +7,21 @@ const one = (extra: Record<string, unknown>) =>
     entries: [{ name: "Ramesh", nameKey: "ramesh", amount: 340, direction: "credit", dayOffset: 0, ...extra }],
   }).entries![0];
 
+describe("toIntent missing amount", () => {
+  const raw = (amount: unknown) => ({
+    kind: "add",
+    entries: [{ name: "Sita", nameKey: "sita", amount, direction: "credit", dayOffset: 0 }],
+  });
+  it("keeps the entry with amount 0 so the ledger can ask", () => {
+    for (const a of [0, "", null, undefined, -5]) {
+      expect(toIntent(raw(a))).toMatchObject({ kind: "add", entries: [{ nameKey: "sita", amount: 0 }] });
+    }
+  });
+  it("still drops an entry with no name or direction", () => {
+    expect(toIntent({ kind: "add", entries: [{ name: "Sita", nameKey: "sita", amount: 5 }] })).toEqual({ kind: "other" });
+  });
+});
+
 describe("toIntent remove_last", () => {
   it("keeps the kind", () => {
     expect(toIntent({ kind: "remove_last" })).toEqual({ kind: "remove_last" });

@@ -61,7 +61,7 @@ export type KharchaReply =
 export interface ParsedEntry {
   name: string;
   nameKey: string;
-  amount: number;
+  amount: number; // 0 = not said yet: the ledger asks for it instead of writing
   direction: Direction;
   dayOffset: number; // 0 today, -1 kal (yesterday), -2 parso
   note?: string;
@@ -87,8 +87,8 @@ export type Op = { op: "add"; entry: Entry } | { op: "update"; id: string; patch
 export interface Pending {
   intent: Intent;
   candidates: Customer[];
-  // Absent means "which customer?" (candidates). new_customer: the add is held until a yes or no.
-  ask?: "new_customer";
+  // Absent means "which customer?" (candidates). new_customer: held until a yes or no. amount: held until a number is said.
+  ask?: "new_customer" | "amount";
 }
 
 export interface SessionState {
@@ -105,6 +105,7 @@ export type Reply =
   | { key: "which"; names: string[] }
   | { key: "ask_new_customer"; names: string[] }
   | { key: "cancelled" }
+  | { key: "ask_amount" }
   | { key: "unknown"; name: string }
   | { key: "nothing_to_fix" }
   | { key: "removed"; name: string; amount: number; direction: Direction }
