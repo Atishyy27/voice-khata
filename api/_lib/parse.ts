@@ -8,13 +8,13 @@ const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
 // then to Gemini, each with its own quota. PARSE_MODELS (comma list) overrides the order for tests.
 const MODELS = ["openai/gpt-oss-20b", "openai/gpt-oss-120b", "gemini-flash-lite-latest"];
 const GEMINI_URL = (m: string) => `https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`;
-const KINDS: IntentKind[] = ["add", "correct", "query_total", "query_today", "clarify_answer", "other"];
+const KINDS: IntentKind[] = ["add", "correct", "remove_last", "query_total", "query_today", "clarify_answer", "other"];
 const KH_KINDS: KharchaKind[] = ["add", "correct", "query_today", "query_month", "query_category", "other"];
 
 const RULES = `You turn one utterance from an Indian kirana shopkeeper into JSON for his credit ledger (khata).
 The utterance can be in any Indian language mixed with English. Reply with one JSON object only.
 
-{"kind": "add"|"correct"|"query_total"|"query_today"|"clarify_answer"|"other",
+{"kind": "add"|"correct"|"remove_last"|"query_total"|"query_today"|"clarify_answer"|"other",
  "entries": [{"name": string, "nameKey": string, "amount": number, "direction": "credit"|"payment", "dayOffset": number, "note": string}],
  "fix": {"amount"?: number, "name"?: string, "nameKey"?: string, "direction"?: "credit"|"payment"},
  "name": string, "nameKey": string}
@@ -25,6 +25,8 @@ kind:
   payment = the customer paid money back: diya, diye, de gaya, jama, chukaya, wapas, paid, ಕೊಟ್ಟರು, கொடுத்தார்.
 - correct: fixes the entry just spoken. Starts with nahi, nahin, galat, no, not, sorry, or gives only a new value
   ("nahi, 430" -> {"kind":"correct","fix":{"amount":430}}; "nahi, Sita ka" -> fix.name/nameKey).
+- remove_last: deletes the entry just spoken, with no new value: hata do, mita do, delete, cancel, remove it,
+  "galat hai hata do", ಅಳಿಸಿ, ತೆಗೆದುಬಿಡಿ, நீக்கு, அழி, తీసేయి, తొలగించు. With a new value it is correct instead.
 - query_total: asks one customer's balance ("Ramesh ka total?", "kitna baaki hai").
 - query_today: asks today's total credit ("aaj kitna udhaar gaya").
 - clarify_answer: only when the agent just asked which customer; put what was said in name/nameKey.

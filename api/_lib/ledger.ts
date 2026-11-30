@@ -163,6 +163,23 @@ function runCorrect(state: SessionState, intent: Intent): TurnResult {
   };
 }
 
+function runRemoveLast(state: SessionState): TurnResult {
+  const id = [...state.lastIds].reverse().find((i) => state.entries.some((e) => e.id === i));
+  const target = state.entries.find((e) => e.id === id);
+  if (!id || !target) {
+    return { ops: [], reply: { key: "nothing_to_remove" }, state: withState(state, { pending: undefined }) };
+  }
+  return {
+    ops: [{ op: "remove", id }],
+    reply: { key: "removed", name: target.name, amount: target.amount, direction: target.direction },
+    state: withState(state, {
+      entries: state.entries.filter((e) => e.id !== id),
+      lastIds: state.lastIds.filter((i) => i !== id),
+      pending: undefined,
+    }),
+  };
+}
+
 function runTotal(state: SessionState, intent: Intent, forced?: Customer): TurnResult {
   const spoken = intent.nameKey || intent.name || "";
   const key = normKey(spoken);
@@ -206,6 +223,8 @@ export function applyIntent(state: SessionState, intent: Intent, ctx: Ctx): Turn
     }
     case "correct":
       return runCorrect(state, intent);
+    case "remove_last":
+      return runRemoveLast(state);
     case "query_total":
       return runTotal(state, intent);
     case "query_today": {

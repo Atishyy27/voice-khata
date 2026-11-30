@@ -180,6 +180,48 @@ describe("applyIntent correct", () => {
   });
 });
 
+describe("applyIntent remove_last", () => {
+  const add = (s: SessionState) =>
+    applyIntent(
+      s,
+      {
+        kind: "add",
+        entries: [
+          { name: "Ramesh Sharma", nameKey: "ramesh sharma", amount: 340, direction: "credit", dayOffset: 0 },
+          { name: "Sita", nameKey: "sita", amount: 200, direction: "credit", dayOffset: 0 },
+        ],
+      },
+      ctx(),
+    );
+  it("removes only the last entry and says what it was", () => {
+    const first = add(seed());
+    const ids = first.state.lastIds;
+    const r = applyIntent(first.state, { kind: "remove_last" }, ctx());
+    expect(r.ops).toEqual([{ op: "remove", id: ids[1] }]);
+    expect(r.reply).toEqual({ key: "removed", name: "Sita", amount: 200, direction: "credit" });
+    expect(r.state.entries.some((x) => x.id === ids[1])).toBe(false);
+    expect(r.state.entries.some((x) => x.id === ids[0])).toBe(true);
+    expect(balance(r.state.entries, "sita")).toBe(100);
+  });
+  it("a second remove takes the one before it, then nothing is left", () => {
+    const first = add(seed());
+    const second = applyIntent(first.state, { kind: "remove_last" }, ctx());
+    const third = applyIntent(second.state, { kind: "remove_last" }, ctx());
+    expect(third.reply).toMatchObject({ key: "removed", name: "Ramesh Sharma", amount: 340 });
+    const none = applyIntent(third.state, { kind: "remove_last" }, ctx());
+    expect(none.reply).toEqual({ key: "nothing_to_remove" });
+    expect(none.ops).toEqual([]);
+    expect(none.state.entries).toHaveLength(2);
+  });
+  it("nothing to remove in a fresh conversation, state unchanged", () => {
+    const s = seed();
+    const r = applyIntent(s, { kind: "remove_last" }, ctx());
+    expect(r.reply).toEqual({ key: "nothing_to_remove" });
+    expect(r.ops).toEqual([]);
+    expect(r.state.entries).toEqual(s.entries);
+  });
+});
+
 describe("two Rameshes", () => {
   const add: Intent = {
     kind: "add",

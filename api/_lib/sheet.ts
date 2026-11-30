@@ -27,7 +27,7 @@ const row = (e: Entry, session: string, time: string, id: string, note: string):
   };
 };
 
-// A correction never edits an old row: it appends a reversal of the old entry, then the corrected entry.
+// A correction never edits an old row: it appends a reversal of the old entry, then the corrected entry. A removal appends only the reversal.
 export function rowsFor(before: Entry[], ops: Op[], session: string, time: string, stamp: string): SheetRow[] {
   const rows: SheetRow[] = [];
   for (const op of ops) {
@@ -39,6 +39,7 @@ export function rowsFor(before: Entry[], ops: Op[], session: string, time: strin
     if (!old) continue;
     const was = row(old, session, time, `${old.id}~r${stamp}`, `reversal of ${old.id}`);
     rows.push({ ...was, amount: -old.amount, signed: -was.signed });
+    if (op.op === "remove") continue;
     const fixed: Entry = { ...old, ...op.patch };
     rows.push(row(fixed, session, time, `${old.id}~${stamp}`, fixed.note ?? ""));
   }

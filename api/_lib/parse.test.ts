@@ -7,6 +7,12 @@ const one = (extra: Record<string, unknown>) =>
     entries: [{ name: "Ramesh", nameKey: "ramesh", amount: 340, direction: "credit", dayOffset: 0, ...extra }],
   }).entries![0];
 
+describe("toIntent remove_last", () => {
+  it("keeps the kind", () => {
+    expect(toIntent({ kind: "remove_last" })).toEqual({ kind: "remove_last" });
+  });
+});
+
 describe("toIntent note", () => {
   it("keeps the note", () => {
     expect(one({ note: "shaadi ke liye kapda" }).note).toBe("shaadi ke liye kapda");

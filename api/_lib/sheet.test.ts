@@ -35,6 +35,12 @@ describe("rowsFor", () => {
     ]);
   });
 
+  it("writes a removal as one reversal row", () => {
+    const rows = rowsFor([old], [{ op: "remove", id: "e1" }], "s1", "10:05", "x1");
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ id: "e1~rx1", amount: -340, signed: -340, note: "reversal of e1" });
+  });
+
   it("writes an add of payment as a jama row with a minus sign", () => {
     const pay: Entry = { ...old, id: "e2", direction: "payment", amount: 200, note: undefined };
     const [r] = rowsFor([], [{ op: "add", entry: pay }], "s1", "10:05", "x1");

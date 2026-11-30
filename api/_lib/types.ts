@@ -67,7 +67,7 @@ export interface ParsedEntry {
   note?: string;
 }
 
-export type IntentKind = "add" | "correct" | "query_total" | "query_today" | "clarify_answer" | "other";
+export type IntentKind = "add" | "correct" | "remove_last" | "query_total" | "query_today" | "clarify_answer" | "other";
 
 export interface Intent {
   kind: IntentKind;
@@ -82,7 +82,7 @@ export interface Customer {
   name: string;
 }
 
-export type Op = { op: "add"; entry: Entry } | { op: "update"; id: string; patch: Partial<Entry> };
+export type Op = { op: "add"; entry: Entry } | { op: "update"; id: string; patch: Partial<Entry> } | { op: "remove"; id: string };
 
 export interface Pending {
   intent: Intent;
@@ -103,6 +103,8 @@ export type Reply =
   | { key: "which"; names: string[] }
   | { key: "unknown"; name: string }
   | { key: "nothing_to_fix" }
+  | { key: "removed"; name: string; amount: number; direction: Direction }
+  | { key: "nothing_to_remove" }
   | { key: "help" };
 
 export interface TurnResult {

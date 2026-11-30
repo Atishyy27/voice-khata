@@ -96,6 +96,8 @@ export async function applyOps(ops) {
       req.onsuccess = () => {
         if (req.result) os.put({ ...req.result, ...op.patch });
       };
+    } else if (op.op === "remove") {
+      os.delete(op.id);
     }
   }
   await done(tx);

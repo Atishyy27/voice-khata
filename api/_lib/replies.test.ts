@@ -102,6 +102,8 @@ describe("every reply in every language", () => {
     { key: "unknown", name: "Mohan" },
     { key: "nothing_to_fix" },
     { key: "help" },
+    { key: "removed", name: "Sita", amount: 430, direction: "credit" },
+    { key: "nothing_to_remove" },
   ];
   it("renders with no leftover slots, no em dash, amounts present", () => {
     for (const l of LANGS) {

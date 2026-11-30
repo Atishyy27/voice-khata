@@ -23,6 +23,8 @@ interface Pack {
   nothing: string;
   today: string;
   help: string;
+  removed: string;
+  nothing_rm: string;
   kh_item: string;
   kh_split: string;
   kh_added_total: string;
@@ -67,6 +69,8 @@ export const PACKS: Record<string, Pack> = {
     nothing: "ठीक करने के लिए कोई एंट्री नहीं है।",
     today: "आज {amt} उधार गया, {count} एंट्री।",
     help: "समझ नहीं आया। ऐसे बोलिए: रमेश का तीन सौ चालीस उधार।",
+    removed: "{name} का {amt} हटा दिया।",
+    nothing_rm: "हटाने के लिए कोई एंट्री नहीं है।",
     kh_item: "{item} {amt}।",
     kh_split: "{item} {amt}, आपका हिस्सा {mine}, {with} से {other} लेने हैं।",
     kh_added_total: "आज का कुल खर्च {amt}।",
@@ -109,6 +113,8 @@ export const PACKS: Record<string, Pack> = {
     nothing: "There is no entry to fix.",
     today: "Today {amt} udhaar given, {count} entries.",
     help: "Sorry, I did not catch that. Try: Ramesh, three hundred forty udhaar.",
+    removed: "Removed {amt} for {name}.",
+    nothing_rm: "There is no entry to remove.",
     kh_item: "{item} {amt}.",
     kh_split: "{item} {amt}, your share {mine}, {with} owes {other}.",
     kh_added_total: "Today's spend {amt}.",
@@ -151,6 +157,8 @@ export const PACKS: Record<string, Pack> = {
     nothing: "ಸರಿಪಡಿಸಲು ಯಾವ ಎಂಟ್ರಿಯೂ ಇಲ್ಲ.",
     today: "ಇಂದು {amt} ಉದ್ರಿ ಕೊಟ್ಟಿದೆ, {count} ಎಂಟ್ರಿ.",
     help: "ಅರ್ಥವಾಗಲಿಲ್ಲ. ಹೀಗೆ ಹೇಳಿ: ರಮೇಶ್ ಮುನ್ನೂರ ನಲವತ್ತು ಉದ್ರಿ.",
+    removed: "{name}, {amt} ತೆಗೆದುಹಾಕಿದೆ.",
+    nothing_rm: "ತೆಗೆಯಲು ಯಾವ ಎಂಟ್ರಿಯೂ ಇಲ್ಲ.",
     kh_item: "{item} {amt}.",
     kh_split: "{item} {amt}, ನಿಮ್ಮ ಪಾಲು {mine}, {with} ಇಂದ {other} ಬರಬೇಕು.",
     kh_added_total: "ಇಂದಿನ ಒಟ್ಟು ಖರ್ಚು {amt}.",
@@ -193,6 +201,8 @@ export const PACKS: Record<string, Pack> = {
     nothing: "திருத்த எந்த பதிவும் இல்லை.",
     today: "இன்று {amt} கடன் கொடுக்கப்பட்டது, {count} பதிவுகள்.",
     help: "புரியவில்லை. இப்படிச் சொல்லுங்கள்: ரமேஷ் முந்நூற்று நாற்பது கடன்.",
+    removed: "{name}, {amt} நீக்கினேன்.",
+    nothing_rm: "நீக்க எந்த பதிவும் இல்லை.",
     kh_item: "{item} {amt}.",
     kh_split: "{item} {amt}, உங்கள் பங்கு {mine}, {with} தர வேண்டியது {other}.",
     kh_added_total: "இன்றைய மொத்த செலவு {amt}.",
@@ -235,6 +245,8 @@ export const PACKS: Record<string, Pack> = {
     nothing: "సరిచేయడానికి ఎంట్రీ ఏదీ లేదు.",
     today: "ఈ రోజు {amt} అప్పు ఇచ్చారు, {count} ఎంట్రీలు.",
     help: "అర్థం కాలేదు. ఇలా చెప్పండి: రమేష్ మూడు వందల నలభై అప్పు.",
+    removed: "{name}, {amt} తొలగించాను.",
+    nothing_rm: "తొలగించడానికి ఎంట్రీ ఏదీ లేదు.",
     kh_item: "{item} {amt}.",
     kh_split: "{item} {amt}, మీ వాటా {mine}, {with} నుండి {other} రావాలి.",
     kh_added_total: "ఈ రోజు మొత్తం ఖర్చు {amt}.",
@@ -277,6 +289,8 @@ export const PACKS: Record<string, Pack> = {
     nothing: "തിരുത്താൻ എൻട്രി ഒന്നുമില്ല.",
     today: "ഇന്ന് {amt} കടം നൽകി, {count} എൻട്രികൾ.",
     help: "മനസ്സിലായില്ല. ഇങ്ങനെ പറയൂ: രമേഷ് മുന്നൂറ്റി നാൽപ്പത് കടം.",
+    removed: "{name}, {amt} നീക്കം ചെയ്തു.",
+    nothing_rm: "നീക്കാൻ എൻട്രി ഒന്നുമില്ല.",
     kh_item: "{item} {amt}.",
     kh_split: "{item} {amt}, നിങ്ങളുടെ വിഹിതം {mine}, {with} ൽ നിന്ന് {other} കിട്ടാനുണ്ട്.",
     kh_added_total: "ഇന്നത്തെ ആകെ ചെലവ് {amt}.",
@@ -319,6 +333,8 @@ export const PACKS: Record<string, Pack> = {
     nothing: "दुरुस्त करण्यासाठी कोणतीही एंट्री नाही.",
     today: "आज {amt} उधार दिले, {count} एंट्री.",
     help: "समजले नाही. असे बोला: रमेश यांचे तीनशे चाळीस उधार.",
+    removed: "{name} चे {amt} काढून टाकले.",
+    nothing_rm: "काढण्यासाठी कोणतीही एंट्री नाही.",
     kh_item: "{item} {amt}.",
     kh_split: "{item} {amt}, तुमचा वाटा {mine}, {with} कडून {other} घ्यायचे आहेत.",
     kh_added_total: "आजचा एकूण खर्च {amt}.",
@@ -361,6 +377,8 @@ export const PACKS: Record<string, Pack> = {
     nothing: "ঠিক করার মতো কোনো এন্ট্রি নেই।",
     today: "আজ {amt} বাকি দেওয়া হয়েছে, {count}টি এন্ট্রি।",
     help: "বুঝতে পারিনি। এভাবে বলুন: রমেশের তিনশো চল্লিশ টাকা বাকি।",
+    removed: "{name}, {amt} মুছে ফেলেছি।",
+    nothing_rm: "মুছতে কোনো এন্ট্রি নেই।",
     kh_item: "{item} {amt}।",
     kh_split: "{item} {amt}, আপনার ভাগ {mine}, {with} এর কাছ থেকে {other} পাবেন।",
     kh_added_total: "আজকের মোট খরচ {amt}।",
@@ -403,6 +421,8 @@ export const PACKS: Record<string, Pack> = {
     nothing: "સુધારવા માટે કોઈ એન્ટ્રી નથી.",
     today: "આજે {amt} ઉધાર ગયા, {count} એન્ટ્રી.",
     help: "સમજાયું નહીં. આમ બોલો: રમેશના ત્રણસો ચાળીસ ઉધાર.",
+    removed: "{name} ના {amt} કાઢી નાખ્યા.",
+    nothing_rm: "કાઢવા માટે કોઈ એન્ટ્રી નથી.",
     kh_item: "{item} {amt}.",
     kh_split: "{item} {amt}, ਤੁਹਾਡਾ ਹਿੱਸਾ {mine}, {with} ਤੋਂ {other} ਲੈਣੇ ਹਨ।",
     kh_added_total: "ਅੱਜ ਦਾ ਕੁੱਲ ਖਰਚ {amt}।",
@@ -445,6 +465,8 @@ export const PACKS: Record<string, Pack> = {
     nothing: "ਠੀਕ ਕਰਨ ਲਈ ਕੋਈ ਐਂਟਰੀ ਨਹੀਂ ਹੈ।",
     today: "ਅੱਜ {amt} ਉਧਾਰ ਗਿਆ, {count} ਐਂਟਰੀਆਂ।",
     help: "ਸਮਝ ਨਹੀਂ ਆਇਆ। ਇੰਝ ਬੋਲੋ: ਰਮੇਸ਼ ਦਾ ਤਿੰਨ ਸੌ ਚਾਲੀ ਉਧਾਰ।",
+    removed: "{name} ਦੇ {amt} ਹਟਾ ਦਿੱਤੇ।",
+    nothing_rm: "ਹਟਾਉਣ ਲਈ ਕੋਈ ਐਂਟਰੀ ਨਹੀਂ ਹੈ।",
     kh_item: "{item} {amt}.",
     kh_split: "{item} {amt}, તમારો ભાગ {mine}, {with} પાસેથી {other} લેવાના છે.",
     kh_added_total: "આજનો કુલ ખર્ચ {amt}.",
@@ -557,6 +579,10 @@ export function say(reply: Reply | KharchaReply, lang: string): string {
       return fill(p.unknown, { name: reply.name });
     case "nothing_to_fix":
       return p.nothing;
+    case "removed":
+      return fill(p.removed, { name: reply.name, amt: money(reply.amount) });
+    case "nothing_to_remove":
+      return p.nothing_rm;
     case "help":
       return p.help;
   }
