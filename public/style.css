@@ -274,6 +274,19 @@ main {
   font-weight: 600;
   white-space: nowrap;
 }
+.kundo {
+  flex: none;
+  padding: 3px 10px;
+  border: 1px solid #c9d1dc;
+  border-radius: 999px;
+  background: #fff;
+  color: #9a0000;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.kcard.gone { opacity: 0.45; text-decoration: line-through; }
 .kchip.cr { background: #fbe9e7; color: #9a0000; }
 .kchip.pm { background: #e6f4ea; color: #0b5a0b; }
 

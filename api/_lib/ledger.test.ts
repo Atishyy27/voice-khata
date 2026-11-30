@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyIntent, balance, customers, dateFromOffset, matchCustomers, normKey, todayCredit } from "./ledger";
+import { applyIntent, balance, customers, dropEntry, dateFromOffset, matchCustomers, normKey, todayCredit } from "./ledger";
 import type { Entry, Intent, SessionState } from "./types";
 
 const TODAY = "2026-11-22";
@@ -219,6 +219,27 @@ describe("applyIntent remove_last", () => {
     expect(r.reply).toEqual({ key: "nothing_to_remove" });
     expect(r.ops).toEqual([]);
     expect(r.state.entries).toEqual(s.entries);
+  });
+});
+
+describe("dropEntry", () => {
+  it("forgets the entry and its place in lastIds, input untouched", () => {
+    const first = applyIntent(
+      seed(),
+      { kind: "add", entries: [{ name: "Sita", nameKey: "sita", amount: 50, direction: "credit", dayOffset: 0 }] },
+      ctx(),
+    );
+    const id = first.state.lastIds[0];
+    const snap = JSON.stringify(first.state);
+    const s = dropEntry(first.state, id);
+    expect(s.entries.some((x) => x.id === id)).toBe(false);
+    expect(s.lastIds).toEqual([]);
+    expect(balance(s.entries, "sita")).toBe(100);
+    expect(JSON.stringify(first.state)).toBe(snap);
+    expect(applyIntent(s, { kind: "remove_last" }, ctx()).reply).toEqual({ key: "nothing_to_remove" });
+  });
+  it("an unknown id changes nothing", () => {
+    expect(dropEntry(seed(), "nope").entries).toHaveLength(2);
   });
 });
 

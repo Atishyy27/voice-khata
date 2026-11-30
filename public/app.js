@@ -266,6 +266,7 @@ function onHeard(text) {
 // Household: item, amount, category.
 function entryCard(e) {
   const card = el("div", "kcard");
+  card.dataset.id = e.id;
   if (e.book === "kharcha") {
     card.append(el("span", "kc-main", e.item || ""), el("span", "kc-amt", money(e.amount)), el("span", "kchip", catLabel(e.category)));
   } else {
@@ -276,7 +277,29 @@ function entryCard(e) {
       el("span", credit ? "kchip cr" : "kchip pm", credit ? "उधार" : "जमा"),
     );
   }
+  const undo = el("button", "kundo", "हटाएँ");
+  undo.type = "button";
+  undo.setAttribute("aria-label", "यह एंट्री हटाएँ");
+  undo.onclick = () => undoEntry(e.id);
+  card.append(undo);
   return card;
+}
+
+// Marks every card for this entry as removed, so it cannot be undone twice.
+function markRemoved(id) {
+  for (const card of document.querySelectorAll(".kcard")) {
+    if (card.dataset.id !== id) continue;
+    card.classList.add("gone");
+    card.querySelector(".kundo")?.remove();
+  }
+}
+
+// Undo on a card: delete the entry from the stored khata, refresh the tiles, and tell the session.
+async function undoEntry(id) {
+  await applyOps([{ op: "remove", id }]);
+  markRemoved(id);
+  send({ t: "undo", id });
+  await render();
 }
 
 // ---- Socket ----
@@ -368,6 +391,7 @@ function onMessage(ev) {
         render();
         const byId = new Map((await allEntries()).map((e) => [e.id, e]));
         for (const op of m.ops || []) {
+          if (op.op === "remove") { markRemoved(op.id); continue; }
           const e = op.op === "add" ? op.entry : byId.get(op.id);
           if (e) t.cards.append(entryCard(e));
         }

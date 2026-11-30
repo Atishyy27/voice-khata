@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import WebSocket from "ws";
-import { applyIntent, customers } from "./ledger";
+import { applyIntent, customers, dropEntry } from "./ledger";
 import { applyKharcha, type KharchaState } from "./kharcha";
 import { extractAmounts } from "./numbers";
 import { parseKharcha, parseUtterance } from "./parse";
@@ -172,11 +172,22 @@ export class Session {
       }
       return;
     }
+    if (m.t === "undo") return this.undo(m.id);
     if (!this.stt) return;
     if (m.t === "press") return this.press();
     if (m.t === "release") return this.release();
     if (m.t === "text") return this.typed(m.text);
     if (m.t === "greet") return this.greet();
+  }
+
+  // A card's undo button already deleted the entry on the page; keep this session's copy in step.
+  private undo(id: unknown) {
+    if (typeof id !== "string") return;
+    this.state = dropEntry(this.state, id);
+    this.kState = {
+      expenses: this.kState.expenses.filter((e) => e.id !== id),
+      lastIds: this.kState.lastIds.filter((i) => i !== id),
+    };
   }
 
   private async hello(m: any) {

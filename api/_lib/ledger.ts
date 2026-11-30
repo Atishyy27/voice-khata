@@ -79,6 +79,11 @@ function withState(state: SessionState, patch: Partial<SessionState>): SessionSt
   return { entries: [...state.entries], lastIds: [...state.lastIds], pending: state.pending, ...patch };
 }
 
+// The page removed an entry itself (undo on a card): the session forgets it so balances and "hata do" stay right.
+export function dropEntry(state: SessionState, id: string): SessionState {
+  return withState(state, { entries: state.entries.filter((e) => e.id !== id), lastIds: state.lastIds.filter((i) => i !== id) });
+}
+
 type Resolved = { kind: "one"; c: Customer } | { kind: "none" } | { kind: "many"; cs: Customer[] };
 
 function resolve(entries: Entry[], nameKey: string, forced?: Customer): Resolved {
