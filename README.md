@@ -153,6 +153,16 @@ npm test                          # ledger, amount and reply unit tests
 node scripts/e2e.mjs [ws-url] [hi-IN|kn-IN|en-IN] [--noise]   # spoken end-to-end turns
 ```
 
+With Docker:
+
+```bash
+docker compose up --build         # http://localhost:3000
+```
+
+The app starts with no keys: the page loads and the seeded khata shows. Speaking needs `GNANI_API_KEY` and
+`GROQ_API_KEY` in `.env.local` (copy `.env.example`); without them the page says the server keys are missing.
+No key is committed to this repo.
+
 Deploy: `vercel deploy --prod` with `GNANI_API_KEY` and `GROQ_API_KEY` set in the project. `vercel.json` pins the
 Mumbai region and the function's 300 s limit; the page reconnects when a socket closes.
 
