@@ -31,9 +31,11 @@
   <h1>Voice Khata</h1>
   <p class="sub">A khata you talk to, for kirana shops.</p>
   <p class="quote" style="color:#2b1a05">"Ramesh ka 340 udhar, kal 200 diya tha."</p>
+  <p class="sub">Round 2, India Runs on Voice (Scaler x Wispr Flow)</p>
+  <p class="sub" style="font-size:20px">First built for BolBharat (Nov 2026), extended for this round</p>
   <p class="sub">Theme: Livelihoods and small business</p>
   <p class="sub">Team qTees: Atishay Jain, Archi Kanungo</p>
-  <div class="foot"><span>Live: voice-khata-gray.vercel.app</span><span>Code: github.com/Atishyy27/voice-khata</span></div>
+  <div class="foot"><span>Live: voice-khata-fbtw76xum-atishyy27s-projects.vercel.app</span><span>Code: github.com/Atishyy27/voice-khata</span></div>
 </section>
 
 <section>
@@ -70,7 +72,7 @@
     <tr><td>"Aaj kitna udhar gaya?"</td><td>Says today's total credit and the number of entries</td></tr>
   </table>
   <p>Replies come back by voice and on screen, in the language just spoken.</p>
-  <div class="foot"><span>Replies written for 10 languages; Hindi, English and Kannada run end to end; none checked by a native speaker yet</span><span>4</span></div>
+  <div class="foot"><span>Tested end to end: Hindi (incl. Hinglish), English, Kannada. Other languages: replies written, not native-checked yet.</span><span>4</span></div>
 </section>
 
 <section>
@@ -81,10 +83,24 @@
     <tr><td>Understanding the sentence</td><td>An LLM turns it into an intent (amount, customer, udhar or jama)</td><td>GROQ_API_KEY</td></tr>
     <tr><td>Speaking back</td><td>Gnani Timbre v3.0, stock voice</td><td>GNANI_API_KEY</td></tr>
     <tr><td>Server</td><td>Node WebSocket relay; the browser never sees a key</td><td>docker compose up</td></tr>
-    <tr><td>The khata</td><td>Saved on the phone (IndexedDB); the server writes nothing to disk. Audio and text go to Gnani and the LLM only to process the turn</td><td>nothing</td></tr>
+    <tr><td>The khata</td><td>Saved on the phone (IndexedDB). With a database link set, the server logs only telemetry fields (session id, event, language, intent kind, reply key, timings, model, error text, small counters); the live links do not set one. Audio and text go to Gnani and the LLM only to process the turn</td><td>nothing</td></tr>
   </table>
   <p>The app starts with no keys and the page loads; speaking needs the two keys in .env.local.</p>
   <div class="foot"><span>Voice Khata</span><span>5</span></div>
+</section>
+
+<section>
+  <h2>What we added for this round</h2>
+  <ul>
+    <li>Docker, and a start with no keys: the page loads without them.</li>
+    <li>It asks before creating a new customer.</li>
+    <li>"Hata do" removes the last entry; every entry card has an undo button.</li>
+    <li>If the amount is missing, it asks "kitne rupaye?".</li>
+    <li>If nothing is heard or understood, it says "phir se boliye".</li>
+    <li>A notice shows when the network drops mid-turn.</li>
+    <li>Names ignore honorifics such as ji and bhaiya.</li>
+  </ul>
+  <div class="foot"><span>Voice Khata</span><span>6</span></div>
 </section>
 
 <section>
@@ -95,7 +111,7 @@
     <li><b>Then:</b> native speakers check every language before it is offered to shops.</li>
     <li><b>Main risk:</b> a noisy shop writes a wrong amount and trust breaks. That is why every entry is read back with the new balance, it asks when a name is unclear, and a wrong entry is fixed by voice.</li>
   </ul>
-  <div class="foot"><span>Voice Khata</span><span>6</span></div>
+  <div class="foot"><span>Voice Khata</span><span>7</span></div>
 </section>
 
 </body>

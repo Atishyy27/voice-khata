@@ -2,10 +2,25 @@
 
 A khata (credit ledger) a kirana shopkeeper talks to across the counter. Hold one button, say
 "Ramesh ka 340 udhaar, kal 200 diya tha", let go, and the phone answers in your language (median first audio
-0.8 to 1.1 s across our Hindi, English and Kannada runs; not yet measured with a timer on a phone) and updates the khata. No typing. Built for BolBharat (Gnani x HackBriven), track PS2.
+0.8 to 1.1 s across our Hindi, English and Kannada runs; not yet measured with a timer on a phone) and updates the khata. No typing. Submitted to India Runs on Voice (Scaler x Wispr Flow), Round 2, theme Livelihoods and small business.
 
-**Live:** https://voice-khata-gray.vercel.app (built for Chrome on a low-end Android phone; on a laptop, hold the
-space bar)
+**Try it, voice works here:** https://voice-khata-fbtw76xum-atishyy27s-projects.vercel.app (built for Chrome on a low-end
+Android phone; on a laptop, hold the space bar). The earlier BolBharat version is still at https://voice-khata-gray.vercel.app.
+
+Running the repo yourself needs `GNANI_API_KEY` and `GROQ_API_KEY` for voice. Without them the server starts and the
+page loads, but speaking does not work.
+
+## History
+
+The app was first built in Nov 2026 for BolBharat (Gnani x HackBriven), track PS2. For this round we added:
+
+- Docker, and a start with no keys.
+- Asking before creating a new customer.
+- "hata do" removes the last entry, and every entry card has an undo button.
+- Asking "kitne rupaye?" when the amount is missing.
+- "phir se boliye" when nothing is heard or understood.
+- A notice when the network drops mid-turn.
+- Names that ignore honorifics (ji, bhaiya).
 
 ## What it does
 
@@ -37,6 +52,9 @@ entries it wrote.
   "aaj kitna kharcha hua", "is mahine khane pe kitna" answer from the same records.
 
 ## 24 Indian languages
+
+Hindi (including Hinglish), English and Kannada are tested end to end. The other languages are a roadmap: replies are
+written but not yet checked by native speakers.
 
 | Tier | Languages | How |
 |---|---|---|
@@ -108,6 +126,8 @@ reply now gets its own socket, opened ahead of time.
 
 ## Measured results
 
+The table and speech-step numbers below were measured before 30 Nov 2026.
+
 All runs hit the live deployment. All test audio is synthetic: shop lines spoken by Timbre voices, never real customer recordings. "Chatter"
 mixes a second voice saying another line underneath at 40% volume. First audio = button release to the first
 byte of reply audio reaching the client, measured from a home laptop on Wi-Fi. The on-screen badge adds
@@ -130,6 +150,8 @@ running `scripts/e2e.mjs` yourself writes new ones to `test-audio/` (git-ignored
 release to text 339 ms and 327 ms); with `format=codemix` it wrote amounts as words (0/9 digits), so we use
 `transcribe`. Timbre's first audio on a warm socket was 158 to 212 ms.
 
+30 Nov 2026, public preview link: Hindi spoken test 9/9, first audio median 996 ms, p90 1125 ms (synthetic test audio, laptop client).
+
 These are small synthetic runs, not field data. Real shop noise and real voices will do worse.
 
 ## Responsible AI and compliance
@@ -137,7 +159,7 @@ These are small synthetic runs, not field data. Real shop noise and real voices 
 | Rule | What we do |
 |---|---|
 | AI disclosure | The greeting says it is an AI in the chosen language; until a turn carrying that line has played to the end, every reply starts with it (`greeting()` in `api/_lib/replies.ts`, `reply()` and `disclosure()` in `api/_lib/session.ts`) |
-| Data | The seeded khata is synthetic (`resetDemo()` in `public/store.js`); entries you speak are saved only in that phone's IndexedDB. The server holds the ledger in memory while the socket is open and writes no transcript, ledger or audio to disk or a database. Audio, transcripts and customer names go to Gnani and Groq for processing. Server logs hold timings, the intent kind, the reply key and the model name; error lines can include an upstream error message. Vercel keeps function logs under its own policy. With the demo-sheet toggle on (off by default), entries are also appended to a public demo Google Sheet, and the page says so next to the toggle |
+| Data | The seeded khata is synthetic (`resetDemo()` in `public/store.js`); entries you speak are saved only in that phone's IndexedDB. The server holds the ledger in memory while the socket is open and writes no transcript, ledger or audio to disk. Only if `DATABASE_URL` is set, `api/_lib/telemetry.ts` inserts one row per event into a Postgres table `vk_events` with these fields: time, session id, event name, language, intent kind, reply key, STT, parse, TTS and first-audio milliseconds, model name, ok flag, an error message (up to 200 characters) and a small props set (code, ms, holdMs, reason, standalone, w, attempt, on, line, msg, turns, durationMs, entries, sheet, partials, stage; text cut to 120 characters). `api/admin.ts` reads those rows as counts and percentiles behind `ADMIN_TOKEN`. The deployed links do not set `DATABASE_URL` (the Vercel project has only `GNANI_API_KEY`, `GROQ_API_KEY` and `GOOGLE_GENERATIVE_AI_API_KEY`), so nothing is written to a database there. Audio, transcripts and customer names go to Gnani and Groq for processing. Server logs hold timings, the intent kind, the reply key and the model name; error lines can include an upstream error message. Vercel keeps function logs under its own policy. With the demo-sheet toggle on (off by default), entries are also appended to a public demo Google Sheet, and the page says so next to the toggle |
 | Money | Records credit and payments only. Replies confirm entries and state balances. No lending, and no reminders are sent to anyone |
 | Secrets | Keys live in `.env.local` (git-ignored) and Vercel environment variables. The browser never sees a key: browsers cannot set WebSocket headers, so the server relays |
 | Voices | Stock Timbre voice only. No cloning |
