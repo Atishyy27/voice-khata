@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import WebSocket from "ws";
-import { applyIntent, customers, dropEntry } from "./ledger";
+import { answerPending, applyIntent, customers, dropEntry } from "./ledger";
 import { applyKharcha, type KharchaState } from "./kharcha";
 import { extractAmounts } from "./numbers";
 import { parseKharcha, parseUtterance } from "./parse";
@@ -324,19 +324,25 @@ export class Session {
     if (this.mode === "kharcha") return this.kharchaTurn(turn, text, sttMs);
 
     const parseStart = Date.now();
-    const parsed = await parseUtterance(text, { customers: customers(this.state.entries), pending: this.state.pending });
+    const lctx = { today: istToday(), now: new Date().toISOString(), newId: () => randomUUID() };
+    // A short yes or no to a held question needs no model call.
+    const direct = answerPending(this.state, text, lctx);
+    const parsed = direct
+      ? { intent: { kind: "other" } as Intent, model: "pending" }
+      : await parseUtterance(text, { customers: customers(this.state.entries), pending: this.state.pending });
     if (turn !== this.turn || this.closed) return;
     const intent = crossCheck(parsed.intent, text);
     const parseMs = Date.now() - parseStart;
 
     const before = this.state.entries;
-    const result = applyIntent(this.state, intent, { today: istToday(), now: new Date().toISOString(), newId: () => randomUUID() });
+    const result = direct ?? applyIntent(this.state, intent, lctx);
     this.state = result.state;
     if (result.ops.length) this.send({ t: "ops", ops: result.ops });
     if (this.sheetOn && result.ops.length) void appendToSheet(rowsFor(before, result.ops, this.sid, istTime(), Date.now().toString(36))).then((ok) => this.send({ t: "sheet_saved", ok }));
 
-    console.log(JSON.stringify({ ev: "turn", kind: intent.kind, reply: result.reply.key, sttMs, parseMs, model: parsed.model }));
-    track("turn", { session: this.sid, lang: this.lang, kind: intent.kind, reply: result.reply.key, stt_ms: sttMs, parse_ms: parseMs, model: parsed.model, ok: true });
+    const kind = direct ? "pending_answer" : intent.kind;
+    console.log(JSON.stringify({ ev: "turn", kind, reply: result.reply.key, sttMs, parseMs, model: parsed.model }));
+    track("turn", { session: this.sid, lang: this.lang, kind, reply: result.reply.key, stt_ms: sttMs, parse_ms: parseMs, model: parsed.model, ok: true });
     await this.reply(turn, say(result.reply, this.lang), { sttMs, parseMs });
   }
 

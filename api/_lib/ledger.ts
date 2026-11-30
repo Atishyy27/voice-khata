@@ -106,15 +106,31 @@ function help(state: SessionState): TurnResult {
   return { ops: [], reply: { key: "help" }, state: withState(state, {}) };
 }
 
-function runAdd(state: SessionState, intent: Intent, ctx: Ctx, forced?: Customer): TurnResult {
+// create: the shopkeeper already said yes to a new customer, so unknown names are written as they are.
+function runAdd(state: SessionState, intent: Intent, ctx: Ctx, forced?: Customer, create = false): TurnResult {
   const parsed: ParsedEntry[] = intent.entries ?? [];
   if (parsed.length === 0) return help(state);
-  const made: Entry[] = [];
+  const resolved: Customer[] = [];
+  const fresh = new Map<string, string>();
   for (const p of parsed) {
     const key = normKey(p.nameKey || p.name);
     const r = resolve(state.entries, key, forced);
     if (r.kind === "many") return ask(state, intent, r.cs);
-    const who = r.kind === "one" ? r.c : { name: p.name, nameKey: key };
+    if (r.kind === "none") fresh.set(key, p.name);
+    resolved.push(r.kind === "one" ? r.c : { name: p.name, nameKey: key });
+  }
+  if (fresh.size && !create) {
+    // Held with the resolved names, so a "which Ramesh" answer is not lost while this waits.
+    const held = parsed.map((p, i) => ({ ...p, name: resolved[i].name, nameKey: resolved[i].nameKey }));
+    return {
+      ops: [],
+      reply: { key: "ask_new_customer", names: [...fresh.values()] },
+      state: withState(state, { pending: { intent: { ...intent, entries: held }, candidates: [], ask: "new_customer" } }),
+    };
+  }
+  const made: Entry[] = [];
+  for (const [i, p] of parsed.entries()) {
+    const who = resolved[i];
     made.push({
       id: ctx.newId(),
       name: who.name,
@@ -220,11 +236,41 @@ function pickCandidate(candidates: Customer[], spoken: string): Customer | null 
   return top.length === 1 ? top[0].c : null;
 }
 
+// Words that answer a yes/no question, across the languages the page speaks. Matched on whole tokens.
+const YES = new Set(
+  ("haan han ha haa hanji haanji ji yes yeah yep yup ok okay sure theek thik sahi bilkul banao bana kar karo " +
+    "हाँ हां हा हाँजी जी ठीक सही बिल्कुल बनाओ बना करो ಹೌದು ಹುದು ಸರಿ ಮಾಡಿ ஆம் ஆமாம் சரி అవును సరే അതെ ശരി हो হ্যাঁ হ্যা હા ਹਾਂ").split(" "),
+);
+const NO = new Set(
+  ("nahi nahin na no nope mat nako rehne chhodo chodo cancel नहीं नही ना मत रहने छोड़ो नको ಇಲ್ಲ ಬೇಡ இல்லை வேண்டாம் " +
+    "వద్దు కాదు ഇല്ല വേണ്ട না নেই ના ਨਹੀਂ").split(" "),
+);
+
+// true = yes, false = no, null = not a short yes/no answer (a longer sentence is a new instruction).
+export function yesNo(text: string): boolean | null {
+  const toks = normKey(text).split(" ").filter(Boolean);
+  if (toks.length === 0 || toks.length > 3 || /\d/.test(text)) return null;
+  const yes = toks.some((t) => YES.has(t));
+  const no = toks.some((t) => NO.has(t));
+  return yes === no ? null : yes;
+}
+
+// A short reply to a held question (new customer?) is read here, without asking the LLM. null = not for us.
+export function answerPending(state: SessionState, text: string, ctx: Ctx): TurnResult | null {
+  const pending = state.pending;
+  if (!pending?.ask) return null;
+  const said = yesNo(text);
+  if (said === null) return null;
+  const cleared = withState(state, { pending: undefined });
+  if (!said) return { ops: [], reply: { key: "cancelled" }, state: cleared };
+  return runAdd(cleared, pending.intent, ctx, undefined, true);
+}
+
 export function applyIntent(state: SessionState, intent: Intent, ctx: Ctx): TurnResult {
   switch (intent.kind) {
     case "add": {
       const r = runAdd(state, intent, ctx);
-      return r.reply.key === "which" ? r : { ...r, state: { ...r.state, pending: undefined } };
+      return r.state.pending ? r : { ...r, state: { ...r.state, pending: undefined } };
     }
     case "correct":
       return runCorrect(state, intent);

@@ -23,6 +23,8 @@ interface Pack {
   nothing: string;
   today: string;
   help: string;
+  ask_new_customer: string;
+  cancelled: string;
   removed: string;
   nothing_rm: string;
   kh_item: string;
@@ -69,6 +71,8 @@ export const PACKS: Record<string, Pack> = {
     nothing: "ठीक करने के लिए कोई एंट्री नहीं है।",
     today: "आज {amt} उधार गया, {count} एंट्री।",
     help: "समझ नहीं आया। ऐसे बोलिए: रमेश का तीन सौ चालीस उधार।",
+    ask_new_customer: "नया ग्राहक {name} बनाऊँ?",
+    cancelled: "ठीक है, कुछ नहीं लिखा।",
     removed: "{name} का {amt} हटा दिया।",
     nothing_rm: "हटाने के लिए कोई एंट्री नहीं है।",
     kh_item: "{item} {amt}।",
@@ -113,6 +117,8 @@ export const PACKS: Record<string, Pack> = {
     nothing: "There is no entry to fix.",
     today: "Today {amt} udhaar given, {count} entries.",
     help: "Sorry, I did not catch that. Try: Ramesh, three hundred forty udhaar.",
+    ask_new_customer: "Add {name} as a new customer?",
+    cancelled: "Okay, nothing was written.",
     removed: "Removed {amt} for {name}.",
     nothing_rm: "There is no entry to remove.",
     kh_item: "{item} {amt}.",
@@ -157,6 +163,8 @@ export const PACKS: Record<string, Pack> = {
     nothing: "ಸರಿಪಡಿಸಲು ಯಾವ ಎಂಟ್ರಿಯೂ ಇಲ್ಲ.",
     today: "ಇಂದು {amt} ಉದ್ರಿ ಕೊಟ್ಟಿದೆ, {count} ಎಂಟ್ರಿ.",
     help: "ಅರ್ಥವಾಗಲಿಲ್ಲ. ಹೀಗೆ ಹೇಳಿ: ರಮೇಶ್ ಮುನ್ನೂರ ನಲವತ್ತು ಉದ್ರಿ.",
+    ask_new_customer: "ಹೊಸ ಗ್ರಾಹಕ {name} ಅವರನ್ನು ಸೇರಿಸಲೇ?",
+    cancelled: "ಸರಿ, ಏನನ್ನೂ ಬರೆಯಲಿಲ್ಲ.",
     removed: "{name}, {amt} ತೆಗೆದುಹಾಕಿದೆ.",
     nothing_rm: "ತೆಗೆಯಲು ಯಾವ ಎಂಟ್ರಿಯೂ ಇಲ್ಲ.",
     kh_item: "{item} {amt}.",
@@ -201,6 +209,8 @@ export const PACKS: Record<string, Pack> = {
     nothing: "திருத்த எந்த பதிவும் இல்லை.",
     today: "இன்று {amt} கடன் கொடுக்கப்பட்டது, {count} பதிவுகள்.",
     help: "புரியவில்லை. இப்படிச் சொல்லுங்கள்: ரமேஷ் முந்நூற்று நாற்பது கடன்.",
+    ask_new_customer: "புதிய வாடிக்கையாளர் {name} ஐ சேர்க்கவா?",
+    cancelled: "சரி, எதுவும் எழுதவில்லை.",
     removed: "{name}, {amt} நீக்கினேன்.",
     nothing_rm: "நீக்க எந்த பதிவும் இல்லை.",
     kh_item: "{item} {amt}.",
@@ -245,6 +255,8 @@ export const PACKS: Record<string, Pack> = {
     nothing: "సరిచేయడానికి ఎంట్రీ ఏదీ లేదు.",
     today: "ఈ రోజు {amt} అప్పు ఇచ్చారు, {count} ఎంట్రీలు.",
     help: "అర్థం కాలేదు. ఇలా చెప్పండి: రమేష్ మూడు వందల నలభై అప్పు.",
+    ask_new_customer: "కొత్త కస్టమర్ {name} ను చేర్చమంటారా?",
+    cancelled: "సరే, ఏమీ రాయలేదు.",
     removed: "{name}, {amt} తొలగించాను.",
     nothing_rm: "తొలగించడానికి ఎంట్రీ ఏదీ లేదు.",
     kh_item: "{item} {amt}.",
@@ -289,6 +301,8 @@ export const PACKS: Record<string, Pack> = {
     nothing: "തിരുത്താൻ എൻട്രി ഒന്നുമില്ല.",
     today: "ഇന്ന് {amt} കടം നൽകി, {count} എൻട്രികൾ.",
     help: "മനസ്സിലായില്ല. ഇങ്ങനെ പറയൂ: രമേഷ് മുന്നൂറ്റി നാൽപ്പത് കടം.",
+    ask_new_customer: "പുതിയ ഉപഭോക്താവ് {name} ചേർക്കട്ടേ?",
+    cancelled: "ശരി, ഒന്നും എഴുതിയില്ല.",
     removed: "{name}, {amt} നീക്കം ചെയ്തു.",
     nothing_rm: "നീക്കാൻ എൻട്രി ഒന്നുമില്ല.",
     kh_item: "{item} {amt}.",
@@ -333,6 +347,8 @@ export const PACKS: Record<string, Pack> = {
     nothing: "दुरुस्त करण्यासाठी कोणतीही एंट्री नाही.",
     today: "आज {amt} उधार दिले, {count} एंट्री.",
     help: "समजले नाही. असे बोला: रमेश यांचे तीनशे चाळीस उधार.",
+    ask_new_customer: "नवीन ग्राहक {name} तयार करू का?",
+    cancelled: "ठीक आहे, काही लिहिले नाही.",
     removed: "{name} चे {amt} काढून टाकले.",
     nothing_rm: "काढण्यासाठी कोणतीही एंट्री नाही.",
     kh_item: "{item} {amt}.",
@@ -377,6 +393,8 @@ export const PACKS: Record<string, Pack> = {
     nothing: "ঠিক করার মতো কোনো এন্ট্রি নেই।",
     today: "আজ {amt} বাকি দেওয়া হয়েছে, {count}টি এন্ট্রি।",
     help: "বুঝতে পারিনি। এভাবে বলুন: রমেশের তিনশো চল্লিশ টাকা বাকি।",
+    ask_new_customer: "নতুন গ্রাহক {name} যোগ করব?",
+    cancelled: "ঠিক আছে, কিছু লেখা হয়নি।",
     removed: "{name}, {amt} মুছে ফেলেছি।",
     nothing_rm: "মুছতে কোনো এন্ট্রি নেই।",
     kh_item: "{item} {amt}।",
@@ -421,6 +439,8 @@ export const PACKS: Record<string, Pack> = {
     nothing: "સુધારવા માટે કોઈ એન્ટ્રી નથી.",
     today: "આજે {amt} ઉધાર ગયા, {count} એન્ટ્રી.",
     help: "સમજાયું નહીં. આમ બોલો: રમેશના ત્રણસો ચાળીસ ઉધાર.",
+    ask_new_customer: "નવો ગ્રાહક {name} ઉમેરું?",
+    cancelled: "ઠીક છે, કંઈ લખ્યું નથી.",
     removed: "{name} ના {amt} કાઢી નાખ્યા.",
     nothing_rm: "કાઢવા માટે કોઈ એન્ટ્રી નથી.",
     kh_item: "{item} {amt}.",
@@ -465,6 +485,8 @@ export const PACKS: Record<string, Pack> = {
     nothing: "ਠੀਕ ਕਰਨ ਲਈ ਕੋਈ ਐਂਟਰੀ ਨਹੀਂ ਹੈ।",
     today: "ਅੱਜ {amt} ਉਧਾਰ ਗਿਆ, {count} ਐਂਟਰੀਆਂ।",
     help: "ਸਮਝ ਨਹੀਂ ਆਇਆ। ਇੰਝ ਬੋਲੋ: ਰਮੇਸ਼ ਦਾ ਤਿੰਨ ਸੌ ਚਾਲੀ ਉਧਾਰ।",
+    ask_new_customer: "ਨਵਾਂ ਗਾਹਕ {name} ਬਣਾਵਾਂ?",
+    cancelled: "ਠੀਕ ਹੈ, ਕੁਝ ਨਹੀਂ ਲਿਖਿਆ।",
     removed: "{name} ਦੇ {amt} ਹਟਾ ਦਿੱਤੇ।",
     nothing_rm: "ਹਟਾਉਣ ਲਈ ਕੋਈ ਐਂਟਰੀ ਨਹੀਂ ਹੈ।",
     kh_item: "{item} {amt}.",
@@ -575,6 +597,10 @@ export function say(reply: Reply | KharchaReply, lang: string): string {
       const first = (reply.names[0] ?? "").split(" ")[0];
       return fill(p.which, { first, list: reply.names.join(p.or) });
     }
+    case "ask_new_customer":
+      return fill(p.ask_new_customer, { name: reply.names.join(", ") });
+    case "cancelled":
+      return p.cancelled;
     case "unknown":
       return fill(p.unknown, { name: reply.name });
     case "nothing_to_fix":

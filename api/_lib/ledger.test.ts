@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyIntent, balance, customers, dropEntry, dateFromOffset, matchCustomers, normKey, todayCredit } from "./ledger";
+import { answerPending, applyIntent, balance, customers, dropEntry, dateFromOffset, matchCustomers, normKey, todayCredit } from "./ledger";
 import type { Entry, Intent, SessionState } from "./types";
 
 const TODAY = "2026-11-22";
@@ -123,15 +123,58 @@ describe("applyIntent add", () => {
     applyIntent(s, intent, ctx());
     expect(JSON.stringify(s)).toBe(snap);
   });
-  it("unknown name becomes a new customer", () => {
-    const r = applyIntent(
-      seed(),
-      { kind: "add", entries: [{ name: "Pinky", nameKey: "pinky", amount: 90, direction: "credit", dayOffset: 0 }] },
-      ctx(),
-    );
-    expect(r.reply).toEqual({
-      key: "added",
-      items: [{ name: "Pinky", amount: 90, direction: "credit", balance: 90 }],
+  describe("unknown name asks before creating a customer", () => {
+    const pinky: Intent = {
+      kind: "add",
+      entries: [{ name: "Pinky", nameKey: "pinky", amount: 90, direction: "credit", dayOffset: 0 }],
+    };
+    it("holds the entry and asks", () => {
+      const s = seed();
+      const r = applyIntent(s, pinky, ctx());
+      expect(r.reply).toEqual({ key: "ask_new_customer", names: ["Pinky"] });
+      expect(r.ops).toEqual([]);
+      expect(r.state.entries).toEqual(s.entries);
+      expect(r.state.pending).toMatchObject({ ask: "new_customer", intent: { kind: "add" } });
+    });
+    it.each(["haan", "Ha", "yes", "हाँ", "ಹೌದು", "haan bana do", "ok"])("%s creates the customer and writes", (said) => {
+      const q = applyIntent(seed(), pinky, ctx());
+      const r = answerPending(q.state, said, ctx())!;
+      expect(r.reply).toEqual({ key: "added", items: [{ name: "Pinky", amount: 90, direction: "credit", balance: 90 }] });
+      expect(r.ops).toHaveLength(1);
+      expect(r.state.pending).toBeUndefined();
+    });
+    it.each(["nahi", "no", "नहीं", "ಇಲ್ಲ", "nahi rehne do"])("%s writes nothing", (said) => {
+      const s = seed();
+      const q = applyIntent(s, pinky, ctx());
+      const r = answerPending(q.state, said, ctx())!;
+      expect(r.reply).toEqual({ key: "cancelled" });
+      expect(r.ops).toEqual([]);
+      expect(r.state.entries).toEqual(s.entries);
+      expect(r.state.pending).toBeUndefined();
+    });
+    it("a longer sentence is not a yes: it goes to the parser", () => {
+      const q = applyIntent(seed(), pinky, ctx());
+      expect(answerPending(q.state, "haan Sita ka 50 udhaar likho", ctx())).toBeNull();
+      expect(answerPending(q.state, "kuch aur", ctx())).toBeNull();
+    });
+    it("nothing pending means not for us", () => {
+      expect(answerPending(seed(), "haan", ctx())).toBeNull();
+    });
+    it("a known customer and a new one in one go: asks only about the new one, keeps the known name", () => {
+      const q = applyIntent(
+        seed(),
+        {
+          kind: "add",
+          entries: [
+            { name: "Sita", nameKey: "sita", amount: 10, direction: "credit", dayOffset: 0 },
+            { name: "Pinky", nameKey: "pinky", amount: 90, direction: "credit", dayOffset: 0 },
+          ],
+        },
+        ctx(),
+      );
+      expect(q.reply).toEqual({ key: "ask_new_customer", names: ["Pinky"] });
+      const r = answerPending(q.state, "haan", ctx())!;
+      expect(r.ops).toHaveLength(2);
     });
   });
   it("single match uses stored name", () => {

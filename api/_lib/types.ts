@@ -87,6 +87,8 @@ export type Op = { op: "add"; entry: Entry } | { op: "update"; id: string; patch
 export interface Pending {
   intent: Intent;
   candidates: Customer[];
+  // Absent means "which customer?" (candidates). new_customer: the add is held until a yes or no.
+  ask?: "new_customer";
 }
 
 export interface SessionState {
@@ -101,6 +103,8 @@ export type Reply =
   | { key: "total"; name: string; balance: number }
   | { key: "today"; amount: number; count: number }
   | { key: "which"; names: string[] }
+  | { key: "ask_new_customer"; names: string[] }
+  | { key: "cancelled" }
   | { key: "unknown"; name: string }
   | { key: "nothing_to_fix" }
   | { key: "removed"; name: string; amount: number; direction: Direction }
