@@ -4,7 +4,7 @@ A khata (credit ledger) a kirana shopkeeper talks to across the counter. Hold on
 "Ramesh ka 340 udhaar, kal 200 diya tha", let go, and the phone answers in your language (median first audio
 0.8 to 1.1 s across our Hindi, English and Kannada runs; not yet measured with a timer on a phone) and updates the khata. No typing. Submitted to India Runs on Voice (Scaler x Wispr Flow), Round 2, theme Livelihoods and small business.
 
-**Try it, voice works here:** https://voice-khata-fbtw76xum-atishyy27s-projects.vercel.app (built for Chrome on a low-end
+**Try it, voice works here:** https://voice-khata-wispr.vercel.app (built for Chrome on a low-end
 Android phone; on a laptop, hold the space bar). The earlier BolBharat version is still at https://voice-khata-gray.vercel.app.
 
 Running the repo yourself needs `GNANI_API_KEY` and `GROQ_API_KEY` for voice. Without them the server starts and the
