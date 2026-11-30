@@ -25,6 +25,7 @@ interface Pack {
   help: string;
   again: string;
   ask_amount: string;
+  ask_name: string;
   ask_new_customer: string;
   cancelled: string;
   removed: string;
@@ -75,6 +76,7 @@ export const PACKS: Record<string, Pack> = {
     help: "समझ नहीं आया। ऐसे बोलिए: रमेश का तीन सौ चालीस उधार।",
     again: "फिर से बोलिए।",
     ask_amount: "कितने रुपये?",
+    ask_name: "किसका?",
     ask_new_customer: "नया ग्राहक {name} बनाऊँ?",
     cancelled: "ठीक है, कुछ नहीं लिखा।",
     removed: "{name} का {amt} हटा दिया।",
@@ -123,6 +125,7 @@ export const PACKS: Record<string, Pack> = {
     help: "Sorry, I did not catch that. Try: Ramesh, three hundred forty udhaar.",
     again: "Please say that again.",
     ask_amount: "How many rupees?",
+    ask_name: "Whose?",
     ask_new_customer: "Add {name} as a new customer?",
     cancelled: "Okay, nothing was written.",
     removed: "Removed {amt} for {name}.",
@@ -171,6 +174,7 @@ export const PACKS: Record<string, Pack> = {
     help: "ಅರ್ಥವಾಗಲಿಲ್ಲ. ಹೀಗೆ ಹೇಳಿ: ರಮೇಶ್ ಮುನ್ನೂರ ನಲವತ್ತು ಉದ್ರಿ.",
     again: "ದಯವಿಟ್ಟು ಮತ್ತೆ ಹೇಳಿ.",
     ask_amount: "ಎಷ್ಟು ರೂಪಾಯಿ?",
+    ask_name: "ಯಾರದು?",
     ask_new_customer: "ಹೊಸ ಗ್ರಾಹಕ {name} ಅವರನ್ನು ಸೇರಿಸಲೇ?",
     cancelled: "ಸರಿ, ಏನನ್ನೂ ಬರೆಯಲಿಲ್ಲ.",
     removed: "{name}, {amt} ತೆಗೆದುಹಾಕಿದೆ.",
@@ -219,6 +223,7 @@ export const PACKS: Record<string, Pack> = {
     help: "புரியவில்லை. இப்படிச் சொல்லுங்கள்: ரமேஷ் முந்நூற்று நாற்பது கடன்.",
     again: "மீண்டும் சொல்லுங்கள்.",
     ask_amount: "எத்தனை ரூபாய்?",
+    ask_name: "யாருடையது?",
     ask_new_customer: "புதிய வாடிக்கையாளர் {name} ஐ சேர்க்கவா?",
     cancelled: "சரி, எதுவும் எழுதவில்லை.",
     removed: "{name}, {amt} நீக்கினேன்.",
@@ -267,6 +272,7 @@ export const PACKS: Record<string, Pack> = {
     help: "అర్థం కాలేదు. ఇలా చెప్పండి: రమేష్ మూడు వందల నలభై అప్పు.",
     again: "మళ్లీ చెప్పండి.",
     ask_amount: "ఎన్ని రూపాయలు?",
+    ask_name: "ఎవరిది?",
     ask_new_customer: "కొత్త కస్టమర్ {name} ను చేర్చమంటారా?",
     cancelled: "సరే, ఏమీ రాయలేదు.",
     removed: "{name}, {amt} తొలగించాను.",
@@ -315,6 +321,7 @@ export const PACKS: Record<string, Pack> = {
     help: "മനസ്സിലായില്ല. ഇങ്ങനെ പറയൂ: രമേഷ് മുന്നൂറ്റി നാൽപ്പത് കടം.",
     again: "ഒന്നുകൂടി പറയൂ.",
     ask_amount: "എത്ര രൂപ?",
+    ask_name: "ആരുടേത്?",
     ask_new_customer: "പുതിയ ഉപഭോക്താവ് {name} ചേർക്കട്ടേ?",
     cancelled: "ശരി, ഒന്നും എഴുതിയില്ല.",
     removed: "{name}, {amt} നീക്കം ചെയ്തു.",
@@ -363,6 +370,7 @@ export const PACKS: Record<string, Pack> = {
     help: "समजले नाही. असे बोला: रमेश यांचे तीनशे चाळीस उधार.",
     again: "पुन्हा बोला.",
     ask_amount: "किती रुपये?",
+    ask_name: "कोणाचे?",
     ask_new_customer: "नवीन ग्राहक {name} तयार करू का?",
     cancelled: "ठीक आहे, काही लिहिले नाही.",
     removed: "{name} चे {amt} काढून टाकले.",
@@ -411,6 +419,7 @@ export const PACKS: Record<string, Pack> = {
     help: "বুঝতে পারিনি। এভাবে বলুন: রমেশের তিনশো চল্লিশ টাকা বাকি।",
     again: "আবার বলুন।",
     ask_amount: "কত টাকা?",
+    ask_name: "কার?",
     ask_new_customer: "নতুন গ্রাহক {name} যোগ করব?",
     cancelled: "ঠিক আছে, কিছু লেখা হয়নি।",
     removed: "{name}, {amt} মুছে ফেলেছি।",
@@ -459,6 +468,7 @@ export const PACKS: Record<string, Pack> = {
     help: "સમજાયું નહીં. આમ બોલો: રમેશના ત્રણસો ચાળીસ ઉધાર.",
     again: "ફરી બોલો.",
     ask_amount: "કેટલા રૂપિયા?",
+    ask_name: "કોનું?",
     ask_new_customer: "નવો ગ્રાહક {name} ઉમેરું?",
     cancelled: "ઠીક છે, કંઈ લખ્યું નથી.",
     removed: "{name} ના {amt} કાઢી નાખ્યા.",
@@ -507,6 +517,7 @@ export const PACKS: Record<string, Pack> = {
     help: "ਸਮਝ ਨਹੀਂ ਆਇਆ। ਇੰਝ ਬੋਲੋ: ਰਮੇਸ਼ ਦਾ ਤਿੰਨ ਸੌ ਚਾਲੀ ਉਧਾਰ।",
     again: "ਦੁਬਾਰਾ ਬੋਲੋ।",
     ask_amount: "ਕਿੰਨੇ ਰੁਪਏ?",
+    ask_name: "ਕਿਸਦਾ?",
     ask_new_customer: "ਨਵਾਂ ਗਾਹਕ {name} ਬਣਾਵਾਂ?",
     cancelled: "ਠੀਕ ਹੈ, ਕੁਝ ਨਹੀਂ ਲਿਖਿਆ।",
     removed: "{name} ਦੇ {amt} ਹਟਾ ਦਿੱਤੇ।",
@@ -625,6 +636,8 @@ export function say(reply: Reply | KharchaReply, lang: string): string {
       return p.cancelled;
     case "ask_amount":
       return p.ask_amount;
+    case "ask_name":
+      return p.ask_name;
     case "again":
       return p.again;
     case "unknown":

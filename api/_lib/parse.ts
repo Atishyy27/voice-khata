@@ -35,7 +35,7 @@ kind:
 amount: whole rupees as a number, read exactly as said. Never add or change digits. If no amount was said, 0.
 dayOffset: 0 = today. kal with past tense (diya tha, gaya tha, liya tha) = -1. parso = -2. Unsure = 0.
 note: a short summary (max 80 characters) of the reason or story given for that entry, in the words and script spoken ("shaadi ke liye kapda", "cheeni, chawal"). "" if none. Never put the amount or name in the note.
-name: the customer name as spoken. nameKey: the same name in lowercase Latin letters (ramesh, sita).
+name: the customer name as spoken. nameKey: the same name in lowercase Latin letters (ramesh, sita). If no customer name was said, leave both empty ("").
 If the spoken name is clearly one existing customer, use that customer's nameKey exactly. If it could be several
 (only a first name was said), use just the first name as nameKey. Never invent a surname.`;
 
@@ -139,7 +139,13 @@ export async function parseUtterance(
       `${options.map((c) => JSON.stringify(c.nameKey)).join(", ")}>}. "pehla", "first" or "1" means the first listed; ` +
       `a surname, a nickname, a trade or a description (doodh wale, jo doodh dete hain) picks the one it fits.`
     : "";
-  const r = await callModel(`${RULES}\n\nExisting customers: ${known}.${asked}`, text);
+  const askedName =
+    ctx.pending?.ask === "name"
+      ? `
+The agent just asked whose entry this is. If the shopkeeper is answering with a customer name, reply ` +
+        `{"kind":"clarify_answer","name":<name as spoken>,"nameKey":<lowercase Latin letters>}.`
+      : "";
+  const r = await callModel(`${RULES}\n\nExisting customers: ${known}.${asked}${askedName}`, text);
   return { intent: toIntent(r.json), ms: r.ms, model: r.model };
 }
 
@@ -189,10 +195,10 @@ export function toIntent(raw: any): Intent {
       const a = amount(e?.amount);
       const d = direction(e?.direction);
       const k = key(e?.nameKey || e?.name);
-      if (!d || !k) continue;
+      if (!d) continue;
       const off = Number(e?.dayOffset);
       const note = String(e?.note ?? "").trim().slice(0, 80);
-      entries.push({ name: String(e.name || e.nameKey), nameKey: k, amount: a ?? 0, direction: d, dayOffset: Number.isFinite(off) ? Math.max(-7, Math.min(0, Math.round(off))) : 0, ...(note ? { note } : {}) });
+      entries.push({ name: k ? String(e.name || e.nameKey) : "", nameKey: k, amount: a ?? 0, direction: d, dayOffset: Number.isFinite(off) ? Math.max(-7, Math.min(0, Math.round(off))) : 0, ...(note ? { note } : {}) });
     }
     if (!entries.length) return { kind: "other" };
     intent.entries = entries;

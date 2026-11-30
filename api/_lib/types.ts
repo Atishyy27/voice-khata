@@ -2,7 +2,7 @@ export type Direction = "credit" | "payment"; // credit = udhaar given to custom
 
 export interface Entry {
   id: string;
-  name: string;
+  name: string; // "" = not said yet: the ledger asks whose entry it is
   nameKey: string;
   amount: number;
   direction: Direction;
@@ -87,8 +87,8 @@ export type Op = { op: "add"; entry: Entry } | { op: "update"; id: string; patch
 export interface Pending {
   intent: Intent;
   candidates: Customer[];
-  // Absent means "which customer?" (candidates). new_customer: held until a yes or no. amount: held until a number is said.
-  ask?: "new_customer" | "amount";
+  // Absent means "which customer?" (candidates). new_customer: held until a yes or no. amount: held until a number is said. name: held until a customer is named.
+  ask?: "new_customer" | "amount" | "name";
 }
 
 export interface SessionState {
@@ -106,6 +106,7 @@ export type Reply =
   | { key: "ask_new_customer"; names: string[] }
   | { key: "cancelled" }
   | { key: "ask_amount" }
+  | { key: "ask_name" }
   | { key: "again" }
   | { key: "unknown"; name: string }
   | { key: "nothing_to_fix" }

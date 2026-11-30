@@ -310,6 +310,53 @@ describe("missing amount asks", () => {
   });
 });
 
+describe("missing name asks", () => {
+  const noName: Intent = {
+    kind: "add",
+    entries: [{ name: "", nameKey: "", amount: 500, direction: "credit", dayOffset: 0 }],
+  };
+  const named = (name: string): Intent => ({ kind: "clarify_answer", name, nameKey: name.toLowerCase() });
+  it("writes nothing and asks whose", () => {
+    const s = seed();
+    const r = applyIntent(s, noName, ctx());
+    expect(r.reply).toEqual({ key: "ask_name" });
+    expect(r.ops).toEqual([]);
+    expect(r.state.entries).toEqual(s.entries);
+    expect(r.state.pending).toMatchObject({ ask: "name" });
+  });
+  it("naming an existing customer writes the entry", () => {
+    const q = applyIntent(seed(), noName, ctx());
+    const r = applyIntent(q.state, named("Sita"), ctx());
+    expect(r.reply).toEqual({ key: "added", items: [{ name: "Sita", amount: 500, direction: "credit", balance: 600 }] });
+    expect(r.state.pending).toBeUndefined();
+  });
+  it("naming an unknown customer goes through the new customer question", () => {
+    const q = applyIntent(seed(), noName, ctx());
+    const r = applyIntent(q.state, named("Mohan"), ctx());
+    expect(r.reply).toEqual({ key: "ask_new_customer", names: ["Mohan"] });
+    expect(r.ops).toEqual([]);
+    const done = answerPending(r.state, "haan", ctx())!;
+    expect(done.ops[0]).toMatchObject({ entry: { name: "Mohan", amount: 500 } });
+  });
+  it("naming an ambiguous first name asks which one", () => {
+    const q = applyIntent(twoRameshes(), noName, ctx());
+    const r = applyIntent(q.state, named("Ramesh"), ctx());
+    expect(r.reply.key).toBe("which");
+  });
+  it("a missing name and amount asks the name first, then the amount", () => {
+    const both: Intent = { kind: "add", entries: [{ name: "", nameKey: "", amount: 0, direction: "payment", dayOffset: 0 }] };
+    const q = applyIntent(seed(), both, ctx());
+    expect(q.reply).toEqual({ key: "ask_name" });
+    expect(applyIntent(q.state, named("Sita"), ctx()).reply).toEqual({ key: "ask_amount" });
+  });
+  it("a no drops it, other talk keeps it waiting", () => {
+    const q = applyIntent(seed(), noName, ctx());
+    expect(answerPending(q.state, "nahi", ctx())!.reply).toEqual({ key: "cancelled" });
+    expect(answerPending(q.state, "Mohan ka", ctx())).toBeNull();
+    expect(applyIntent(q.state, { kind: "other" }, ctx()).state.pending).toMatchObject({ ask: "name" });
+  });
+});
+
 describe("applyIntent remove_last", () => {
   const add = (s: SessionState) =>
     applyIntent(

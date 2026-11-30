@@ -125,6 +125,13 @@ function again(state: SessionState): TurnResult {
 function runAdd(state: SessionState, intent: Intent, ctx: Ctx, forced?: Customer, create = false): TurnResult {
   const parsed: ParsedEntry[] = intent.entries ?? [];
   if (parsed.length === 0) return help(state);
+  if (parsed.some((p) => !normKey(p.nameKey || p.name))) {
+    return {
+      ops: [],
+      reply: { key: "ask_name" },
+      state: withState(state, { pending: { intent, candidates: [], ask: "name" } }),
+    };
+  }
   const resolved: Customer[] = [];
   const fresh = new Map<string, string>();
   for (const p of parsed) {
@@ -283,6 +290,7 @@ export function answerPending(state: SessionState, text: string, ctx: Ctx): Turn
   const pending = state.pending;
   if (!pending?.ask) return null;
   const cleared = withState(state, { pending: undefined });
+  if (pending.ask === "name") return yesNo(text) === false ? { ops: [], reply: { key: "cancelled" }, state: cleared } : null;
   if (pending.ask === "amount") {
     const heard = extractAmount(text);
     if (heard === null) return yesNo(text) === false ? { ops: [], reply: { key: "cancelled" }, state: cleared } : null;
@@ -317,6 +325,15 @@ export function applyIntent(state: SessionState, intent: Intent, ctx: Ctx): Turn
     case "clarify_answer": {
       const pending = state.pending;
       if (!pending) return help(state);
+      if (pending.ask === "name") {
+        const said = intent.name || intent.nameKey || "";
+        const spokenKey = normKey(intent.nameKey || said);
+        if (!spokenKey) return again(state);
+        const entries = pending.intent.entries ?? [];
+        const at = entries.findIndex((p) => !normKey(p.nameKey || p.name));
+        const named = entries.map((p, i) => (i === at ? { ...p, name: said, nameKey: spokenKey } : p));
+        return runAdd(withState(state, { pending: undefined }), { ...pending.intent, entries: named }, ctx);
+      }
       const pick =
         pickCandidate(pending.candidates, intent.nameKey || "") ?? pickCandidate(pending.candidates, intent.name || "");
       if (!pick) return help(state);

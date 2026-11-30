@@ -17,8 +17,16 @@ describe("toIntent missing amount", () => {
       expect(toIntent(raw(a))).toMatchObject({ kind: "add", entries: [{ nameKey: "sita", amount: 0 }] });
     }
   });
-  it("still drops an entry with no name or direction", () => {
+  it("still drops an entry with no direction", () => {
     expect(toIntent({ kind: "add", entries: [{ name: "Sita", nameKey: "sita", amount: 5 }] })).toEqual({ kind: "other" });
+  });
+  it("keeps an entry with no name as empty so the ledger can ask whose", () => {
+    for (const n of ["", null, undefined]) {
+      expect(toIntent({ kind: "add", entries: [{ name: n, nameKey: n, amount: 500, direction: "credit" }] })).toMatchObject({
+        kind: "add",
+        entries: [{ name: "", nameKey: "", amount: 500 }],
+      });
+    }
   });
 });
 
