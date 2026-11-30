@@ -37,11 +37,20 @@ function levenshtein(a: string, b: string): number {
 
 const firstToken = (s: string) => s.split(" ")[0] ?? "";
 
+// A spoken name often carries a respectful tail ("Ramesh ji", "रमेश भैया"). It is not part of the customer's name.
+const HONORIFICS = new Set(["ji", "bhaiya", "bhai", "didi", "sir", "aunty", "uncle", "जी", "भैया", "भाई", "दीदी"]);
+
+function stripHonorifics(key: string): string {
+  const toks = key.split(" ");
+  while (toks.length > 1 && HONORIFICS.has(toks[toks.length - 1])) toks.pop();
+  return toks.join(" ");
+}
+
 export function matchCustomers(entries: Entry[], nameKey: string): Customer[] {
-  const key = normKey(nameKey);
+  const key = stripHonorifics(normKey(nameKey));
   const all = customers(entries);
   if (!key) return [];
-  const exact = all.find((c) => c.nameKey === key);
+  const exact = all.find((c) => stripHonorifics(c.nameKey) === key);
   if (exact) return [exact];
   const first = firstToken(key);
   const sameFirst = all.filter((c) => firstToken(c.nameKey) === first);

@@ -66,6 +66,25 @@ describe("matchCustomers", () => {
   it("no match", () => {
     expect(matchCustomers(entries, "mohan")).toEqual([]);
   });
+  it("trailing honorifics are ignored", () => {
+    const es = [e("Ramesh", 1, "credit"), e("Sita", 1, "credit"), e("रमेश", 1, "credit")];
+    for (const said of ["ramesh ji", "Ramesh bhaiya", "ramesh bhai", "ramesh sir", "ramesh uncle", "ramesh ji bhai"]) {
+      expect(matchCustomers(es, said).map((c) => c.name), said).toEqual(["Ramesh"]);
+    }
+    expect(matchCustomers(es, "sita didi").map((c) => c.name)).toEqual(["Sita"]);
+    expect(matchCustomers(es, "sita aunty").map((c) => c.name)).toEqual(["Sita"]);
+    expect(matchCustomers(es, "रमेश जी").map((c) => c.name)).toEqual(["रमेश"]);
+    expect(matchCustomers(es, "रमेश भैया").map((c) => c.name)).toEqual(["रमेश"]);
+    expect(matchCustomers(es, "सीता दीदी")).toEqual([]);
+  });
+  it("an honorific picks the exact customer over a longer name sharing the first word", () => {
+    const es = [e("Ramesh", 1, "credit"), e("Ramesh Sharma", 1, "credit")];
+    expect(matchCustomers(es, "ramesh ji").map((c) => c.name)).toEqual(["Ramesh"]);
+  });
+  it("a stored name with an honorific still matches the bare name, and a lone honorific is kept", () => {
+    expect(matchCustomers([e("Sita ji", 1, "credit")], "sita").map((c) => c.name)).toEqual(["Sita ji"]);
+    expect(matchCustomers([e("Sir", 1, "credit")], "sir").map((c) => c.name)).toEqual(["Sir"]);
+  });
 });
 
 describe("balance / todayCredit", () => {
