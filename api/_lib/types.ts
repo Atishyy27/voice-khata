@@ -106,6 +106,7 @@ export type Reply =
   | { key: "ask_new_customer"; names: string[] }
   | { key: "cancelled" }
   | { key: "ask_amount" }
+  | { key: "again" }
   | { key: "unknown"; name: string }
   | { key: "nothing_to_fix" }
   | { key: "removed"; name: string; amount: number; direction: Direction }

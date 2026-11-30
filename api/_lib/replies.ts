@@ -23,6 +23,7 @@ interface Pack {
   nothing: string;
   today: string;
   help: string;
+  again: string;
   ask_amount: string;
   ask_new_customer: string;
   cancelled: string;
@@ -72,6 +73,7 @@ export const PACKS: Record<string, Pack> = {
     nothing: "ठीक करने के लिए कोई एंट्री नहीं है।",
     today: "आज {amt} उधार गया, {count} एंट्री।",
     help: "समझ नहीं आया। ऐसे बोलिए: रमेश का तीन सौ चालीस उधार।",
+    again: "फिर से बोलिए।",
     ask_amount: "कितने रुपये?",
     ask_new_customer: "नया ग्राहक {name} बनाऊँ?",
     cancelled: "ठीक है, कुछ नहीं लिखा।",
@@ -119,6 +121,7 @@ export const PACKS: Record<string, Pack> = {
     nothing: "There is no entry to fix.",
     today: "Today {amt} udhaar given, {count} entries.",
     help: "Sorry, I did not catch that. Try: Ramesh, three hundred forty udhaar.",
+    again: "Please say that again.",
     ask_amount: "How many rupees?",
     ask_new_customer: "Add {name} as a new customer?",
     cancelled: "Okay, nothing was written.",
@@ -166,6 +169,7 @@ export const PACKS: Record<string, Pack> = {
     nothing: "ಸರಿಪಡಿಸಲು ಯಾವ ಎಂಟ್ರಿಯೂ ಇಲ್ಲ.",
     today: "ಇಂದು {amt} ಉದ್ರಿ ಕೊಟ್ಟಿದೆ, {count} ಎಂಟ್ರಿ.",
     help: "ಅರ್ಥವಾಗಲಿಲ್ಲ. ಹೀಗೆ ಹೇಳಿ: ರಮೇಶ್ ಮುನ್ನೂರ ನಲವತ್ತು ಉದ್ರಿ.",
+    again: "ದಯವಿಟ್ಟು ಮತ್ತೆ ಹೇಳಿ.",
     ask_amount: "ಎಷ್ಟು ರೂಪಾಯಿ?",
     ask_new_customer: "ಹೊಸ ಗ್ರಾಹಕ {name} ಅವರನ್ನು ಸೇರಿಸಲೇ?",
     cancelled: "ಸರಿ, ಏನನ್ನೂ ಬರೆಯಲಿಲ್ಲ.",
@@ -213,6 +217,7 @@ export const PACKS: Record<string, Pack> = {
     nothing: "திருத்த எந்த பதிவும் இல்லை.",
     today: "இன்று {amt} கடன் கொடுக்கப்பட்டது, {count} பதிவுகள்.",
     help: "புரியவில்லை. இப்படிச் சொல்லுங்கள்: ரமேஷ் முந்நூற்று நாற்பது கடன்.",
+    again: "மீண்டும் சொல்லுங்கள்.",
     ask_amount: "எத்தனை ரூபாய்?",
     ask_new_customer: "புதிய வாடிக்கையாளர் {name} ஐ சேர்க்கவா?",
     cancelled: "சரி, எதுவும் எழுதவில்லை.",
@@ -260,6 +265,7 @@ export const PACKS: Record<string, Pack> = {
     nothing: "సరిచేయడానికి ఎంట్రీ ఏదీ లేదు.",
     today: "ఈ రోజు {amt} అప్పు ఇచ్చారు, {count} ఎంట్రీలు.",
     help: "అర్థం కాలేదు. ఇలా చెప్పండి: రమేష్ మూడు వందల నలభై అప్పు.",
+    again: "మళ్లీ చెప్పండి.",
     ask_amount: "ఎన్ని రూపాయలు?",
     ask_new_customer: "కొత్త కస్టమర్ {name} ను చేర్చమంటారా?",
     cancelled: "సరే, ఏమీ రాయలేదు.",
@@ -307,6 +313,7 @@ export const PACKS: Record<string, Pack> = {
     nothing: "തിരുത്താൻ എൻട്രി ഒന്നുമില്ല.",
     today: "ഇന്ന് {amt} കടം നൽകി, {count} എൻട്രികൾ.",
     help: "മനസ്സിലായില്ല. ഇങ്ങനെ പറയൂ: രമേഷ് മുന്നൂറ്റി നാൽപ്പത് കടം.",
+    again: "ഒന്നുകൂടി പറയൂ.",
     ask_amount: "എത്ര രൂപ?",
     ask_new_customer: "പുതിയ ഉപഭോക്താവ് {name} ചേർക്കട്ടേ?",
     cancelled: "ശരി, ഒന്നും എഴുതിയില്ല.",
@@ -354,6 +361,7 @@ export const PACKS: Record<string, Pack> = {
     nothing: "दुरुस्त करण्यासाठी कोणतीही एंट्री नाही.",
     today: "आज {amt} उधार दिले, {count} एंट्री.",
     help: "समजले नाही. असे बोला: रमेश यांचे तीनशे चाळीस उधार.",
+    again: "पुन्हा बोला.",
     ask_amount: "किती रुपये?",
     ask_new_customer: "नवीन ग्राहक {name} तयार करू का?",
     cancelled: "ठीक आहे, काही लिहिले नाही.",
@@ -401,6 +409,7 @@ export const PACKS: Record<string, Pack> = {
     nothing: "ঠিক করার মতো কোনো এন্ট্রি নেই।",
     today: "আজ {amt} বাকি দেওয়া হয়েছে, {count}টি এন্ট্রি।",
     help: "বুঝতে পারিনি। এভাবে বলুন: রমেশের তিনশো চল্লিশ টাকা বাকি।",
+    again: "আবার বলুন।",
     ask_amount: "কত টাকা?",
     ask_new_customer: "নতুন গ্রাহক {name} যোগ করব?",
     cancelled: "ঠিক আছে, কিছু লেখা হয়নি।",
@@ -448,6 +457,7 @@ export const PACKS: Record<string, Pack> = {
     nothing: "સુધારવા માટે કોઈ એન્ટ્રી નથી.",
     today: "આજે {amt} ઉધાર ગયા, {count} એન્ટ્રી.",
     help: "સમજાયું નહીં. આમ બોલો: રમેશના ત્રણસો ચાળીસ ઉધાર.",
+    again: "ફરી બોલો.",
     ask_amount: "કેટલા રૂપિયા?",
     ask_new_customer: "નવો ગ્રાહક {name} ઉમેરું?",
     cancelled: "ઠીક છે, કંઈ લખ્યું નથી.",
@@ -495,6 +505,7 @@ export const PACKS: Record<string, Pack> = {
     nothing: "ਠੀਕ ਕਰਨ ਲਈ ਕੋਈ ਐਂਟਰੀ ਨਹੀਂ ਹੈ।",
     today: "ਅੱਜ {amt} ਉਧਾਰ ਗਿਆ, {count} ਐਂਟਰੀਆਂ।",
     help: "ਸਮਝ ਨਹੀਂ ਆਇਆ। ਇੰਝ ਬੋਲੋ: ਰਮੇਸ਼ ਦਾ ਤਿੰਨ ਸੌ ਚਾਲੀ ਉਧਾਰ।",
+    again: "ਦੁਬਾਰਾ ਬੋਲੋ।",
     ask_amount: "ਕਿੰਨੇ ਰੁਪਏ?",
     ask_new_customer: "ਨਵਾਂ ਗਾਹਕ {name} ਬਣਾਵਾਂ?",
     cancelled: "ਠੀਕ ਹੈ, ਕੁਝ ਨਹੀਂ ਲਿਖਿਆ।",
@@ -614,6 +625,8 @@ export function say(reply: Reply | KharchaReply, lang: string): string {
       return p.cancelled;
     case "ask_amount":
       return p.ask_amount;
+    case "again":
+      return p.again;
     case "unknown":
       return fill(p.unknown, { name: reply.name });
     case "nothing_to_fix":

@@ -409,7 +409,21 @@ describe("queries and other", () => {
     s.entries.push(e("Sita", 40, "credit"), e("Sita", 10, "payment"));
     expect(applyIntent(s, { kind: "query_today" }, ctx()).reply).toEqual({ key: "today", amount: 40, count: 1 });
   });
-  it("other -> help", () => {
-    expect(applyIntent(seed(), { kind: "other" }, ctx()).reply).toEqual({ key: "help" });
+  it("other -> ask again, nothing written", () => {
+    const s = seed();
+    const r = applyIntent(s, { kind: "other" }, ctx());
+    expect(r.reply).toEqual({ key: "again" });
+    expect(r.ops).toEqual([]);
+    expect(r.state.entries).toEqual(s.entries);
+  });
+  it("other keeps a held question alive", () => {
+    const q = applyIntent(
+      seed(),
+      { kind: "add", entries: [{ name: "Pinky", nameKey: "pinky", amount: 90, direction: "credit", dayOffset: 0 }] },
+      ctx(),
+    );
+    const r = applyIntent(q.state, { kind: "other" }, ctx());
+    expect(r.reply).toEqual({ key: "again" });
+    expect(answerPending(r.state, "haan", ctx())!.reply).toMatchObject({ key: "added" });
   });
 });

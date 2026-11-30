@@ -313,7 +313,7 @@ export class Session {
     const text = this.segments.join(" ").trim() || this.lastPartial;
     const sttMs = Date.now() - this.releasedAt;
     if (!text) {
-      await this.reply(turn, say({ key: this.mode === "kharcha" ? "kh_help" : "help" }, this.lang), { sttMs });
+      await this.reply(turn, say({ key: "again" }, this.lang), { sttMs });
       return;
     }
     return this.runTurn(turn, text, sttMs, this.sttLang);

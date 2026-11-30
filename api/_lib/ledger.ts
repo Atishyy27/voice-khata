@@ -108,6 +108,11 @@ function help(state: SessionState): TurnResult {
 }
 
 // create: the shopkeeper already said yes to a new customer, so unknown names are written as they are.
+// Heard nothing usable (an "other" intent with no entries): ask again, write nothing, keep any held question.
+function again(state: SessionState): TurnResult {
+  return { ops: [], reply: { key: "again" }, state: withState(state, {}) };
+}
+
 function runAdd(state: SessionState, intent: Intent, ctx: Ctx, forced?: Customer, create = false): TurnResult {
   const parsed: ParsedEntry[] = intent.entries ?? [];
   if (parsed.length === 0) return help(state);
@@ -313,6 +318,6 @@ export function applyIntent(state: SessionState, intent: Intent, ctx: Ctx): Turn
       return help(cleared);
     }
     default:
-      return help(state);
+      return again(state);
   }
 }
