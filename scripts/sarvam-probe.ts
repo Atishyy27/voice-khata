@@ -38,7 +38,7 @@ async function main() {
     ears.start();
     for (let i = 0; i + 1024 <= pcm.length; i += 1024) { ears.send(pcm.subarray(i, i + 1024)); await wait(12); }
     const t1 = Date.now();
-    const final = new Promise<string>((r) => { got = r; setTimeout(() => r("<no final>"), 4000); });
+    const final = new Promise<string>((r) => { got = r; setTimeout(() => r("<no final>"), 2500); });
     ears.commit();
     const heard = await final;
     const sttMs = Date.now() - t1;

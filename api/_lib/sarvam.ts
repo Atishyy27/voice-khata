@@ -56,6 +56,7 @@ export class SarvamStt {
   private ready: Promise<void> | null = null;
   private ping: NodeJS.Timeout | undefined;
   private loudest = 0;
+  private inTurn = false;
 
   constructor(
     private key: string,
@@ -83,7 +84,24 @@ export class SarvamStt {
     if (terms.length) q.set("keyterms", JSON.stringify(terms));
     const ws = new WebSocket(`${STT_URL}?${q}`, { headers: { "api-subscription-key": this.key } });
     this.ws = ws;
-    this.ready = opened(ws, "Sarvam speech");
+    // A bad key or an empty balance is reported only after the socket opens, so "ready" means session.begin.
+    this.ready = opened(ws, "Sarvam speech").then(() => new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error("Sarvam speech did not begin")), OPEN_MS);
+      ws.on("message", (raw) => {
+        const text = raw.toString();
+        if (text.includes('"session.begin"')) {
+          clearTimeout(timer);
+          resolve();
+        } else if (/"is_fatal":\s*true/.test(text)) {
+          clearTimeout(timer);
+          reject(new Error("Sarvam speech refused the session"));
+        }
+      });
+      ws.once("close", (code) => {
+        clearTimeout(timer);
+        reject(new Error(`Sarvam speech closed (${code})`));
+      });
+    }));
     ws.on("error", () => {});
     ws.on("message", (raw) => this.onMessage(raw.toString()));
     ws.on("close", () => {
@@ -96,6 +114,7 @@ export class SarvamStt {
     });
     this.ready.then(() => {
       this.ping = setInterval(() => this.json({ event: "ping" }), PING_MS);
+      if (this.inTurn) this.json({ event: "speech_start" }); // pressed while reconnecting
     }, () => {});
     return this.ready;
   }
@@ -121,6 +140,7 @@ export class SarvamStt {
 
   start() {
     this.loudest = 0;
+    this.inTurn = true;
     this.json({ event: "speech_start" });
     this.events.onSpeechStart();
   }
@@ -131,6 +151,7 @@ export class SarvamStt {
   }
 
   commit() {
+    this.inTurn = false;
     this.json({ event: "speech_end" });
   }
 
