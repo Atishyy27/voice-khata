@@ -4,13 +4,11 @@ import { answerPending, applyIntent, customers, dropEntry } from "./ledger";
 import { applyKharcha, type KharchaState } from "./kharcha";
 import { extractAmounts } from "./numbers";
 import { parseKharcha, parseUtterance } from "./parse";
-import { isLang, viaLocale } from "./languages";
+import { isLang } from "./languages";
 import { greeting, say } from "./replies";
 import { appendToSheet, rowsFor, sheetUrl } from "./sheet";
-import { spokenText } from "./sister";
-import { SttStream } from "./stt";
-import { TtsSocket } from "./tts";
 import { track } from "./telemetry";
+import { Ears, Mouth, voiceReady } from "./voice";
 import type { Entry, Expense, Intent, KharchaIntent, SessionState } from "./types";
 
 const FRAME_BYTES = 1024;
@@ -104,9 +102,8 @@ export class Session {
   private lang = "hi-IN";
   private greeted = false; // per language: the client sends its own per-language flag in hello
   private greeting = false;
-  private stt: SttStream | null = null;
-  private tts: TtsSocket;
-  private key: string;
+  private stt: Ears | null = null;
+  private tts = new Mouth();
   private holding = false;
   private segments: string[] = [];
   private speechOpen = false;
@@ -127,8 +124,6 @@ export class Session {
   private clientLogs = 0;
 
   constructor(private ws: WebSocket) {
-    this.key = process.env.GNANI_API_KEY ?? "";
-    this.tts = new TtsSocket(this.key);
     track("connect", { session: this.sid });
     ws.on("message", (data, isBinary) => {
       if (isBinary) this.onAudio(data as Buffer);
@@ -136,7 +131,7 @@ export class Session {
     });
     ws.on("close", () => this.dispose());
     ws.on("error", () => this.dispose());
-    if (!this.key || !process.env.GROQ_API_KEY) this.fail(new Error("server keys missing"), "config");
+    if (!voiceReady() || !(process.env.SARVAM_API_KEY || process.env.GROQ_API_KEY)) this.fail(new Error("server keys missing"), "config");
   }
 
   private send(obj: object) {
@@ -207,7 +202,7 @@ export class Session {
 
   private makeStt() {
     const names = customers(this.state.entries).map((c) => c.name);
-    return new SttStream(this.key, viaLocale(this.lang), names, {
+    return new Ears(this.lang, names, {
       onSpeechStart: (utterance) => {
         if (utterance && this.oldUtterances.has(utterance)) return;
         this.speechOpen = true;
@@ -262,6 +257,7 @@ export class Session {
     this.utterance = "";
     this.lastPartial = "";
     this.holding = true;
+    this.stt?.start();
     clearTimeout(this.holdTimer);
     this.holdTimer = setTimeout(() => this.release(), MAX_HOLD_MS);
   }
@@ -385,7 +381,7 @@ export class Session {
     let first = 0;
     this.speaking = true;
     try {
-      await this.tts.speak(spokenText(this.lang, text), viaLocale(this.lang), (pcm) => {
+      await this.tts.speak(text, this.lang, (pcm) => {
         if (turn !== this.turn || this.closed) return;
         if (!first) first = Date.now();
         this.ws.send(pcm, { binary: true });
@@ -403,7 +399,7 @@ export class Session {
     if (turn !== this.turn || this.closed) return false;
     const firstAudioMs = first ? first - this.releasedAt : null;
     const ttsMs = first ? first - ttsStart : null;
-    this.send({ t: "said", turn, firstAudioMs, ttsMs, ...timing });
+    this.send({ t: "said", turn, firstAudioMs, ttsMs, voice: this.tts.provider, ears: this.stt?.provider, ...timing });
     track("said", { session: this.sid, lang: this.lang, first_audio_ms: firstAudioMs, tts_ms: ttsMs });
     return true;
   }
