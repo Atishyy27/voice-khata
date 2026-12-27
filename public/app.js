@@ -291,6 +291,7 @@ function entryCard(e) {
       el("span", credit ? "kchip cr" : "kchip pm", credit ? "उधार" : "जमा"),
     );
   }
+  if (e.said) card.append(el("div", "said", "“" + e.said + "”"));
   const undo = el("button", "kundo", "हटाएँ");
   undo.type = "button";
   undo.setAttribute("aria-label", "यह एंट्री हटाएँ");
@@ -442,6 +443,15 @@ function onMessage(ev) {
         idleTimer = setTimeout(() => { if (!talking) setIdle(); }, wait);
       }
       break;
+    case "reminder": {
+      const a = el("a", "wa", "WhatsApp पर भेजें");
+      a.href = "https://wa.me/?text=" + encodeURIComponent(m.text);
+      a.target = "_blank";
+      a.rel = "noopener";
+      cur().cards.append(a);
+      scrollThread();
+      break;
+    }
     case "sheet_url":
       $("sheetLink").href = m.url;
       $("sheetBox").hidden = false;
@@ -679,8 +689,10 @@ async function renderKhata() {
         el("span", credit ? "cr" : "pm", credit ? "उधार" : "जमा"),
       );
       if (e.note) d.append(el("div", "note", e.note));
+      if (e.said) d.append(el("div", "note said", "“" + e.said + "”"));
       detail.append(d);
     }
+    if (bal > 0) detail.append(remindRow(c));
     row.onclick = () => {
       const open = detail.hidden;
       detail.hidden = !open;
@@ -690,6 +702,40 @@ async function renderKhata() {
     li.append(row, detail);
     ul.append(li);
   }
+}
+
+// Hear a reminder in the customer's language, then send it yourself on WhatsApp.
+const REMIND_LANGS = [
+  ["hi-IN", "हिन्दी"], ["en-IN", "English"], ["bn-IN", "বাংলা"], ["gu-IN", "ગુજરાતી"], ["kn-IN", "ಕನ್ನಡ"], ["ml-IN", "മലയാളം"],
+  ["mr-IN", "मराठी"], ["or-IN", "ଓଡ଼ିଆ"], ["pa-IN", "ਪੰਜਾਬੀ"], ["ta-IN", "தமிழ்"], ["te-IN", "తెలుగు"],
+];
+
+function remindRow(c) {
+  const store = "remind:" + c.key;
+  const row = el("div", "remind");
+  const pick = el("select");
+  pick.setAttribute("aria-label", "ग्राहक की भाषा");
+  for (const [code, name] of REMIND_LANGS) {
+    const o = el("option", "", name);
+    o.value = code;
+    pick.append(o);
+  }
+  pick.value = localStorage.getItem(store) || (REMIND_LANGS.some(([code]) => code === lang) ? lang : "hi-IN");
+  pick.onchange = () => localStorage.setItem(store, pick.value);
+  const go = el("button", "", "याद दिलाएँ");
+  go.type = "button";
+  go.onclick = () => {
+    if (!ready || !ws || ws.readyState !== WebSocket.OPEN || talking) return toast("एक पल रुकें");
+    initCtx();
+    accepting = false;
+    if (player) player.stop();
+    clearTimeout(idleTimer);
+    newTurn(true, "याद दिलाएँ: " + c.name);
+    setStatus("सोच रहा हूँ", "think");
+    send({ t: "remind", nameKey: c.key, lang: pick.value });
+  };
+  row.append(pick, go);
+  return row;
 }
 
 async function renderKharcha() {

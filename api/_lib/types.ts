@@ -9,6 +9,7 @@ export interface Entry {
   date: string; // YYYY-MM-DD
   at: string; // ISO
   note?: string;
+  said?: string; // the exact words that made this entry, kept to settle a dispute
   book?: "khata";
 }
 

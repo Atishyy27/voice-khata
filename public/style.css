@@ -723,3 +723,10 @@ main {
   #talk.busy::after { animation: none; }
   .w.in { animation: none; }
 }
+
+.said { flex-basis: 100%; font-size: 13px; opacity: 0.75; }
+.remind { display: flex; gap: 8px; align-items: center; padding-top: 10px; }
+.remind select, .remind button { min-height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid currentColor; background: transparent; color: inherit; font: inherit; }
+.remind button { font-weight: 600; }
+.wa { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid currentColor; color: inherit; font-weight: 600; text-decoration: none; }
+.kcard:has(.said) { flex-wrap: wrap; }

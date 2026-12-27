@@ -1,21 +1,23 @@
 import { randomUUID } from "node:crypto";
 import WebSocket from "ws";
-import { answerPending, applyIntent, customers, dropEntry } from "./ledger";
+import { answerPending, applyIntent, balance, customers, dropEntry } from "./ledger";
 import { applyKharcha, type KharchaState } from "./kharcha";
 import { extractAmounts } from "./numbers";
 import { parseKharcha, parseUtterance } from "./parse";
 import { isLang } from "./languages";
+import { reminder } from "./reminder";
 import { greeting, say } from "./replies";
 import { appendToSheet, rowsFor, sheetUrl } from "./sheet";
 import { track } from "./telemetry";
 import { Ears, Mouth, voiceReady } from "./voice";
-import type { Entry, Expense, Intent, KharchaIntent, SessionState } from "./types";
+import type { Entry, Expense, Intent, KharchaIntent, Op, SessionState } from "./types";
 
 const FRAME_BYTES = 1024;
 const MAX_HOLD_MS = 20_000;
 const MAX_TURNS = 150;
 const MAX_CLIENT_LOGS = 200;
 const MAX_TYPED = 300;
+const MAX_SAID = 240;
 const CLIENT_EVENTS = new Set([
   "page_load", "lang_pick", "picker_shown", "ws_open", "ws_close", "ready", "mic_ok", "mic_error", "press", "release",
   "barge_in", "first_audio", "reconnect", "js_error", "sheet_toggle", "turn_timeout",
@@ -65,6 +67,16 @@ export function crossCheckKharcha(intent: KharchaIntent, text: string): KharchaI
   return intent;
 }
 
+// Keeps the exact words with every entry they created.
+export function stampWords(ops: Op[], entries: Entry[], words: string): { ops: Op[]; entries: Entry[] } {
+  const said = words.slice(0, MAX_SAID);
+  const added = new Set(ops.flatMap((o) => (o.op === "add" ? [o.entry.id] : [])));
+  return {
+    ops: ops.map((o) => (o.op === "add" ? { ...o, entry: { ...o.entry, said } } : o)),
+    entries: entries.map((e) => (added.has(e.id) ? { ...e, said } : e)),
+  };
+}
+
 function validEntries(raw: unknown): Entry[] {
   if (!Array.isArray(raw)) return [];
   return raw
@@ -75,7 +87,8 @@ function validEntries(raw: unknown): Entry[] {
         (e.direction === "credit" || e.direction === "payment") &&
         (e.book === undefined || e.book === "khata") &&
         /^\d{4}-\d{2}-\d{2}$/.test(e.date) && typeof e.at === "string" &&
-        (e.note === undefined || (typeof e.note === "string" && e.note.length <= 120)),
+        (e.note === undefined || (typeof e.note === "string" && e.note.length <= 120)) &&
+        (e.said === undefined || (typeof e.said === "string" && e.said.length <= MAX_SAID)),
     )
     .slice(0, 5000) as Entry[];
 }
@@ -122,6 +135,7 @@ export class Session {
   private connectedAt = Date.now();
   private speaking = false;
   private clientLogs = 0;
+  private heldWords = ""; // what was said before a "which Ramesh?" question, until it is answered
 
   constructor(private ws: WebSocket) {
     track("connect", { session: this.sid });
@@ -173,6 +187,7 @@ export class Session {
     if (m.t === "release") return this.release();
     if (m.t === "text") return this.typed(m.text);
     if (m.t === "greet") return this.greet();
+    if (m.t === "remind") return this.remind(m.nameKey, m.lang);
   }
 
   // A card's undo button already deleted the entry on the page; keep this session's copy in step.
@@ -332,8 +347,11 @@ export class Session {
 
     const before = this.state.entries;
     const result = direct ?? applyIntent(this.state, intent, lctx);
-    this.state = result.state;
-    if (result.ops.length) this.send({ t: "ops", ops: result.ops });
+    const words = [this.heldWords, text].filter(Boolean).join(" / ");
+    this.heldWords = result.state.pending ? words : "";
+    const stamped = stampWords(result.ops, result.state.entries, words);
+    this.state = { ...result.state, entries: stamped.entries };
+    if (result.ops.length) this.send({ t: "ops", ops: stamped.ops });
     if (this.sheetOn && result.ops.length) void appendToSheet(rowsFor(before, result.ops, this.sid, istTime(), Date.now().toString(36))).then((ok) => this.send({ t: "sheet_saved", ok }));
 
     const kind = direct ? "pending_answer" : intent.kind;
@@ -375,13 +393,28 @@ export class Session {
     if (done) this.greeted = true;
   }
 
-  private async speak(turn: number, text: string, timing: { sttMs?: number; parseMs?: number }): Promise<boolean> {
+  // Speaks a payment reminder to the shopkeeper in the customer's language. Nothing is sent to the customer.
+  private async remind(nameKey: unknown, lang: unknown) {
+    const who = customers(this.state.entries).find((c) => c.nameKey === nameKey);
+    const due = who ? balance(this.state.entries, who.nameKey) : 0;
+    if (!who || due <= 0 || this.holding || this.turns >= MAX_TURNS) return;
+    this.turns++;
+    this.interrupt();
+    const turn = this.turn;
+    this.releasedAt = Date.now();
+    const r = reminder(who.name, due, lang);
+    track("remind", { session: this.sid, lang: r.lang });
+    await this.speak(turn, r.text, {}, r.lang);
+    if (turn === this.turn) this.send({ t: "reminder", text: r.text, lang: r.lang });
+  }
+
+  private async speak(turn: number, text: string, timing: { sttMs?: number; parseMs?: number }, lang = this.lang): Promise<boolean> {
     this.send({ t: "say", turn, text });
     const ttsStart = Date.now();
     let first = 0;
     this.speaking = true;
     try {
-      await this.tts.speak(text, this.lang, (pcm) => {
+      await this.tts.speak(text, lang, (pcm) => {
         if (turn !== this.turn || this.closed) return;
         if (!first) first = Date.now();
         this.ws.send(pcm, { binary: true });
