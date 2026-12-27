@@ -4,9 +4,10 @@ import type {
 } from "./types";
 
 const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
-// Groq's free tier caps gpt-oss-20b at 8,000 tokens a minute (about 9 turns), so a fast demo spills to 120b and
+const SARVAM_URL = "https://api.sarvam.ai/v2/chat/completions";
+// Sarvam 105B reads the turn; the rest are fallbacks. Groq's free tier caps gpt-oss-20b at 8,000 tokens a minute (about 9 turns), so a fast demo spills to 120b and
 // then to Gemini, each with its own quota. PARSE_MODELS (comma list) overrides the order for tests.
-const MODELS = ["openai/gpt-oss-20b", "openai/gpt-oss-120b", "gemini-flash-lite-latest"];
+const MODELS = ["sarvam-105b", "openai/gpt-oss-20b", "openai/gpt-oss-120b", "gemini-flash-lite-latest"];
 const GEMINI_URL = (m: string) => `https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`;
 const KINDS: IntentKind[] = ["add", "correct", "remove_last", "query_total", "query_today", "clarify_answer", "other"];
 const KH_KINDS: KharchaKind[] = ["add", "correct", "query_today", "query_month", "query_category", "other"];
@@ -87,8 +88,6 @@ export interface CallResult {
 
 // One model call through the fallback chain (Groq models, then Gemini). Returns the parsed JSON of the first model that answers.
 export async function callModel(system: string, text: string): Promise<CallResult> {
-  const key = process.env.GROQ_API_KEY;
-  if (!key) throw new Error("GROQ_API_KEY missing");
   const messages = [
     { role: "system", content: system },
     { role: "user", content: text },
@@ -103,20 +102,25 @@ export async function callModel(system: string, text: string): Promise<CallResul
         const json = JSON.parse(await gemini(model, system, text));
         return { json, model, ms: Date.now() - started };
       }
-      const res = await fetch(GROQ_URL, {
+      const sarvam = model.startsWith("sarvam");
+      const key = sarvam ? process.env.SARVAM_API_KEY : process.env.GROQ_API_KEY;
+      if (!key) throw new Error(`no key for ${model}`);
+      const res = await fetch(sarvam ? SARVAM_URL : GROQ_URL, {
         method: "POST",
-        headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+        headers: {
+          ...(sarvam ? { "api-subscription-key": key } : { Authorization: `Bearer ${key}` }),
+          "Content-Type": "application/json",
+        },
         body: JSON.stringify({
           model,
           messages,
           temperature: 0,
-          reasoning_effort: "low",
-          max_completion_tokens: 400,
+          ...(sarvam ? { max_tokens: 400 } : { reasoning_effort: "low", max_completion_tokens: 400 }),
           response_format: { type: "json_object" },
         }),
         signal: AbortSignal.timeout(4000),
       });
-      if (!res.ok) throw new Error(`groq ${res.status}`); // status only: a provider body can echo the user's words
+      if (!res.ok) throw new Error(`${model} ${res.status}`); // status only: a provider body can echo the user's words
       const body = (await res.json()) as { choices: { message: { content: string } }[] };
       const json = JSON.parse(body.choices[0].message.content);
       return { json, model, ms: Date.now() - started };
