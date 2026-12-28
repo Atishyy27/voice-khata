@@ -3,6 +3,7 @@ import { readFileSync, existsSync } from "node:fs";
 import http from "node:http";
 import { extname, join, normalize } from "node:path";
 import { WebSocketServer } from "ws";
+import { enter, leave, sameSite, visitor } from "../api/_lib/guard";
 import { Session } from "../api/_lib/session";
 import adminHandler from "../api/admin";
 
@@ -24,6 +25,11 @@ const server = http.createServer((req, res) => {
   res.setHeader("Content-Type", TYPES[extname(file)] ?? "application/octet-stream");
   res.end(readFileSync(file));
 });
-new WebSocketServer({ server, path: "/api/ws", maxPayload: 256 * 1024 }).on("connection", (ws) => new Session(ws));
+new WebSocketServer({ server, path: "/api/ws", maxPayload: 256 * 1024 }).on("connection", (ws, req) => {
+  const who = visitor(req);
+  if (!sameSite(req.headers.origin, req.headers.host) || !enter(who)) return ws.close(1008, "not allowed");
+  ws.on("close", () => leave(who));
+  new Session(ws);
+});
 const port = Number(process.argv[2] ?? 3000);
 server.listen(port, () => console.log(`voice khata on http://localhost:${port}`));

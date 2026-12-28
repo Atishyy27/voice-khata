@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
-import { collect, customersOf, packStatement, promiseDate, readStatement, statementOf, toCsv, totals, unpaid, type MetaMap } from "../../public/book.mjs";
+import { collect, customersOf, flow, packStatement, promiseDate, readStatement, running, statementOf, toCsv, totals, unpaid, type MetaMap } from "../../public/book.mjs";
 import { demoShop } from "../../public/demo.mjs";
 import type { Entry } from "./types";
 
@@ -38,6 +38,20 @@ describe("whom to ask today", () => {
     expect(promiseDate(today, { weekday: "mon" })).toBe("2027-01-04");
     expect(promiseDate(today, { inDays: 0 })).toBe(today);
     for (const bad of [undefined, {}, { inDays: -2 }, { inDays: 4000 }]) expect(promiseDate(today, bad)).toBeNull();
+  });
+});
+
+describe("charts", () => {
+  it("puts each day in its own column and ignores older days", () => {
+    const f = flow([e("A", 100, today), e("A", 40, today, "payment"), e("A", 70, "2026-12-22"), e("A", 900, "2026-12-21")], today, 7);
+    expect(f).toHaveLength(7);
+    expect(f[6]).toEqual({ date: today, given: 100, got: 40 });
+    expect(f[0]).toEqual({ date: "2026-12-22", given: 70, got: 0 });
+    expect(f.reduce((s, d) => s + d.given, 0)).toBe(170);
+  });
+  it("ends the line on the balance", () => {
+    const list = [e("A", 40, "2026-12-05", "payment"), e("A", 100, "2026-12-01")];
+    expect(running(list).map((p) => p.balance)).toEqual([100, 60]);
   });
 });
 

@@ -88,6 +88,23 @@ export function totals(entries, meta, today) {
   return t;
 }
 
+// What went out and what came back, day by day, oldest first.
+export function flow(entries, today, days) {
+  const out = Array.from({ length: days }, (_, i) => ({ date: addDays(today, i - days + 1), given: 0, got: 0 }));
+  for (const e of entries) {
+    if (e.book === "kharcha") continue;
+    const d = out[days - 1 - daysBetween(e.date, today)];
+    if (d) d[e.direction === "payment" ? "got" : "given"] += e.amount;
+  }
+  return out;
+}
+
+// The balance after each entry, for a customer's line.
+export function running(list) {
+  let sum = 0;
+  return [...list].sort((a, b) => (a.date + a.at < b.date + b.at ? -1 : 1)).map((e) => ({ date: e.date, balance: (sum += e.direction === "payment" ? -e.amount : e.amount) }));
+}
+
 const DAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
 // "शुक्रवार को" is the next Friday; said on a Friday it means a week later.
 export function promiseDate(today, due) {

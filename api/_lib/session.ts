@@ -23,7 +23,7 @@ const MAX_TYPED = 300;
 const MAX_SAID = 240;
 const CLIENT_EVENTS = new Set([
   "page_load", "lang_pick", "picker_shown", "ws_open", "ws_close", "ready", "mic_ok", "mic_error", "press", "release",
-  "barge_in", "first_audio", "reconnect", "js_error", "sheet_toggle", "turn_timeout",
+  "barge_in", "first_audio", "view", "tap", "left", "reconnect", "js_error", "sheet_toggle", "turn_timeout",
 ]);
 
 const istToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
@@ -51,6 +51,15 @@ export function crossCheck(intent: Intent, text: string): Intent {
   if (intent.kind === "correct" && intent.fix?.amount && intent.fix.amount !== a) {
     return { ...intent, fix: { ...intent.fix, amount: a } };
   }
+  return intent;
+}
+
+// A minus sign, paise or a sum past one crore is a slip of speech or typing. The ledger asks "how much?" instead of guessing.
+const MOST = 10_000_000;
+export function amountsMakeSense(intent: Intent, text: string): Intent {
+  const odd = (a: number) => a > MOST || new RegExp(`(^|[^\\d.])[-−]${a}(?!\\d)`).test(text) || ((text.match(/\d+\.\d+/g) ?? []) as string[]).some((n) => !Number.isInteger(Number(n)) && Math.round(Number(n)) === a);
+  if (intent.kind === "add") return { ...intent, entries: intent.entries?.map((e) => (odd(e.amount) ? { ...e, amount: 0 } : e)) };
+  if (intent.kind === "correct" && intent.fix?.amount && odd(intent.fix.amount)) return { kind: "other" };
   return intent;
 }
 
@@ -225,6 +234,7 @@ export class Session {
     }
     if (!this.stt) return;
     if (m.t === "press") return this.press();
+    if (m.t === "cancel") return this.cancel();
     if (m.t === "release") return this.release();
     if (m.t === "text") return this.typed(m.text);
     if (m.t === "greet") return this.greet();
@@ -321,6 +331,15 @@ export class Session {
     this.holdTimer = setTimeout(() => this.release(), MAX_HOLD_MS);
   }
 
+  // A tap, not a hold: nothing was said, so there is nothing to answer.
+  private cancel() {
+    if (!this.holding) return;
+    this.holding = false;
+    clearTimeout(this.holdTimer);
+    this.turn++;
+    this.stt?.commit();
+  }
+
   // A typed message runs the same turn as speech, from the transcript on.
   private typed(raw: unknown) {
     const text = typeof raw === "string" ? raw.trim().slice(0, MAX_TYPED) : "";
@@ -387,7 +406,7 @@ export class Session {
       ? { intent: chosen ?? ({ kind: "other" } as Intent), model: "pending" }
       : await parseUtterance(text, { customers: customers(this.state.entries), pending: this.state.pending, open: customers(this.state.entries).find((c) => c.nameKey === this.openKey) });
     if (turn !== this.turn || this.closed) return;
-    const heard = crossCheck(forOpen(parsed.intent, customers(this.state.entries).find((c) => c.nameKey === this.openKey)), text);
+    const heard = amountsMakeSense(crossCheck(forOpen(parsed.intent, customers(this.state.entries).find((c) => c.nameKey === this.openKey)), text), text);
     const answer = asAnswer(this.state, heard, text);
     const intent = answer === heard ? onlySaidNames(this.state.entries, heard, text) : answer;
     const parseMs = Date.now() - parseStart;

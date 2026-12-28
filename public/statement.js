@@ -1,0 +1,35 @@
+import { readStatement } from "/book.mjs";
+const s = readStatement(location.hash.slice(1));
+const root = document.getElementById("st");
+const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
+const money = (n) => "₹" + new Intl.NumberFormat("en-IN").format(Math.abs(n));
+const day = (d) => new Date(d + "T00:00:00Z").toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+if (!s) {
+  root.append(el("h1", "", "यह लिंक अधूरा है"), el("p", "sub", "This link is incomplete. Ask the shop to send it again."));
+} else {
+  const shop = s.shop || "दुकान";
+  root.append(el("p", "from", shop), el("h1", "", s.name));
+  const line = el("p", "owes");
+  if (s.balance > 0) line.append("बाकी, to pay ", el("strong", "", money(s.balance)));
+  else if (s.balance === 0) line.append("हिसाब बराबर है. All paid.");
+  else line.append("ज़्यादा जमा, paid extra ", el("strong", "", money(s.balance)));
+  root.append(line, el("p", "sub", day(s.on) + " तक का हिसाब"));
+  if (s.demo) root.append(el("p", "notice", "Sample statement from a made-up shop. Nobody owes this money."));
+  else if (s.upi && s.balance > 0) {
+    const pay = el("a", "main", `UPI से ${money(s.balance)} दें`);
+    pay.href = "upi://pay?" + new URLSearchParams({ pa: s.upi, pn: shop, am: String(s.balance), cu: "INR", tn: "Khata " + s.name }).toString().replace(/\+/g, "%20");
+    root.append(pay, el("p", "small", `Pays ${s.upi} from your UPI app. Check the name before you pay.`));
+  }
+  const table = el("table", "khata");
+  const head = el("tr");
+  for (const h of ["तारीख", "उधार", "जमा"]) { const th = el("th", "", h); th.scope = "col"; head.append(th); }
+  const thead = el("thead"); thead.append(head);
+  const body = el("tbody");
+  const add = (label, n) => { const tr = el("tr"); tr.append(el("td", "", label), el("td", "num", n > 0 ? money(n) : ""), el("td", "num", n < 0 ? money(n) : "")); body.append(tr); };
+  if (s.before) add("पहले का बाकी", s.before);
+  for (const [d, n] of s.rows) add(day(d), n);
+  table.append(thead, body);
+  root.append(table, el("p", "small", `कुछ गलत लगे तो ${shop} से पूछें। Something wrong? Ask the shop.`), el("p", "small", "This statement is inside the link itself. It is not stored on any server."));
+  document.title = `${shop}: ${s.name}`;
+}
+addEventListener("hashchange", () => location.reload());

@@ -3,7 +3,9 @@ import { DEMO_SHOP } from "./demo.mjs";
 import { niceDate, paintText, screenLang, setScreenLang, t } from "./i18n.js";
 import { createPlayer } from "./player.js";
 import { allEntries, allMeta, applyOps, patchMeta, replaceAll, resetDemo, todayIST, useShop } from "./store.js";
-import { createViews, el, money } from "./views.js";
+import { applyPrefs, buzz, chime, el, money, WIDE } from "./kit.js";
+import { createOrb } from "./orb.js";
+import { createViews } from "./views.js";
 
 // The demo shop opens with ?shop=demo; anything else is the shopkeeper's own khata.
 const isDemo = new URLSearchParams(location.search).get("shop") === "demo";
@@ -85,12 +87,16 @@ let remindKey = null; // whose reminder is being spoken
 const BOOK_KEY = "vk-book";
 let book = localStorage.getItem(BOOK_KEY) === "mine" ? "mine" : "shop";
 const mode = () => (book === "mine" ? "kharcha" : "khata");
-const views = createViews({ say: (line) => sendText(line), onOpen: (nameKey) => { send({ t: "open", nameKey }); paintTries(); }, shop, onRemind, onClose, onAsked: (nameKey) => send({ t: "asked", nameKey }), toast });
+const views = createViews({ say: (line) => sendText(line), onOpen: (nameKey) => { send({ t: "open", nameKey }); if (nameKey) log("view", { to: "customer" }); paintTries(); }, shop, onRemind, onClose, onAsked: (nameKey) => send({ t: "asked", nameKey }), toast });
+
+const orb = createOrb($("orb"), () => (talking ? level : player ? player.level() : 0));
 
 function setStatus(text, kind = "") {
   const s = $("status");
   s.textContent = text;
   s.className = kind;
+  orb.set(kind);
+  document.body.dataset.voice = kind || "idle";
 }
 const setIdle = () => setStatus(t("ready"));
 
@@ -387,6 +393,8 @@ function onMessage(ev) {
           const e = op.op === "add" ? op.entry : byId.get(op.id);
           if (e) { now.cards.append(entryCard(e)); about = e.nameKey; }
         }
+        chime(ctx);
+        buzz();
         views.spokeOf(about);
         scrollThread();
       });
@@ -478,9 +486,19 @@ async function ensureAudio() {
 
 // ---- Hold to talk ----
 
+const TAP_MS = 260;
+let downAt = 0;
+function openTalk() {
+  document.body.classList.add("talking");
+  log("tap", { to: "type" });
+  if (WIDE.matches) $("textIn").focus();
+}
+
 async function press() {
   if (held || !lang) return;
   held = true;
+  downAt = Date.now();
+  buzz();
   accepting = false;
   if (tailTimer) {
     clearTimeout(tailTimer);
@@ -519,8 +537,20 @@ async function press() {
 function release() {
   if (!held) return;
   held = false;
-  if (!talking) return;
+  const quick = Date.now() - downAt < TAP_MS;
+  if (!talking) return void (quick && openTalk());
   const holdMs = Date.now() - pressAt;
+  if (quick) {
+    // A tap opens the conversation to type in; only a hold is speech.
+    setTalking(false);
+    stopMeter();
+    sending = false;
+    send({ t: "cancel" });
+    turn.root.remove();
+    turn = null;
+    setIdle();
+    return openTalk();
+  }
   setTalking(false);
   stopMeter();
   $("timer").textContent = fmtHold(holdMs);
@@ -764,6 +794,7 @@ function setBook(next) {
   send({ t: "mode", mode: mode() });
   paintBook();
   views.refresh();
+  log("view", { to: book });
   scrollTo(0, 0);
 }
 $("tabShop").onclick = () => setBook("shop");
@@ -771,10 +802,13 @@ $("tabMine").onclick = () => setBook("mine");
 
 // ---- Start ----
 
+applyPrefs();
+addEventListener("pagehide", () => log("left", { reason: views.open() ? "customer" : book, to: $("status").className || "idle" }));
+
 function paintAll() {
   paintText();
   buildPicker();
-  if (matchMedia("(pointer: fine) and (min-width: 1000px)").matches) $("hint").textContent = t("hintKey");
+  if (matchMedia("(pointer: fine)").matches && WIDE.matches) $("hint").textContent = t("hintKey");
   $("shopName").textContent = shop().name || "Voice Khata";
   $("sample").hidden = !isDemo;
   $("demoNote").hidden = !isDemo;

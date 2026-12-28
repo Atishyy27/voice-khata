@@ -7,6 +7,10 @@ export function createPlayer(ctx) {
   let armed = true;
   let firstCb = null;
   const sources = new Set();
+  const meter = ctx.createAnalyser(); // lets the orb move with the voice
+  meter.fftSize = 512;
+  meter.connect(ctx.destination);
+  const wave = new Float32Array(meter.fftSize);
 
   function enqueue(arrayBuffer) {
     let bytes = new Uint8Array(arrayBuffer);
@@ -31,7 +35,7 @@ export function createPlayer(ctx) {
 
     const src = ctx.createBufferSource();
     src.buffer = buf;
-    src.connect(ctx.destination);
+    src.connect(meter);
     nextTime = Math.max(ctx.currentTime + 0.02, nextTime);
     src.start(nextTime);
     nextTime += buf.duration;
@@ -60,5 +64,12 @@ export function createPlayer(ctx) {
     stop,
     onFirstAudio(cb) { firstCb = cb; },
     endsAt() { return nextTime; },
+    level() {
+      if (!sources.size) return 0;
+      meter.getFloatTimeDomainData(wave);
+      let sum = 0;
+      for (const v of wave) sum += v * v;
+      return Math.min(1, Math.sqrt(sum / wave.length) * 5);
+    },
   };
 }

@@ -1,39 +1,24 @@
-import { AGE_BANDS, collect, customersOf, packStatement, statementOf, totals } from "./book.mjs";
+import { AGE_BANDS, collect, customersOf, daysBetween, flow, packStatement, running, statementOf, totals } from "./book.mjs";
 import { monthName, niceDate, t } from "./i18n.js";
+import { box, button, calm, el, face, icon, money, pickOne, roll, rupees, tile, toggles, WIDE } from "./kit.js";
 import { consumed, friends, isBack, monthOf } from "./paisa.mjs";
 import { allEntries, allMeta, patchMeta, todayIST } from "./store.js";
+import * as W from "./widgets.js";
 
 const $ = (id) => document.getElementById(id);
-const rupee = new Intl.NumberFormat("en-IN");
-export const money = (n) => "₹" + rupee.format(Math.abs(n));
-export function el(tag, cls, text) {
-  const n = document.createElement(tag);
-  if (cls) n.className = cls;
-  if (text !== undefined) n.textContent = text;
-  return n;
-}
-const button = (cls, text, onclick) => { const b = el("button", cls, text); b.type = "button"; b.onclick = onclick; return b; };
-const box = (tag, cls, ...kids) => { const n = el(tag, cls); n.append(...kids.filter(Boolean)); return n; };
-const face = (name) => {
-  const n = el("span", "face f" + ([...name].reduce((s, ch) => s + ch.codePointAt(0), 0) % 4), name.trim().split(/\s+/).slice(0, 2).map((w) => [...w][0]).join("").toUpperCase());
-  n.setAttribute("aria-hidden", "true");
-  return n;
-};
-
 const REMIND_LANGS = [
   ["hi-IN", "हिन्दी"], ["en-IN", "English"], ["bn-IN", "বাংলা"], ["gu-IN", "ગુજરાતી"], ["kn-IN", "ಕನ್ನಡ"], ["ml-IN", "മലയാളം"],
   ["mr-IN", "मराठी"], ["or-IN", "ଓଡ଼ିଆ"], ["pa-IN", "ਪੰਜਾਬੀ"], ["ta-IN", "தமிழ்"], ["te-IN", "తెలుగు"],
 ];
-const WIDE = matchMedia("(min-width: 1000px)");
-const FIRST = 5; // rows shown before "Show all"
+const LIMIT_KEY = "vk-limit";
+const FIRST = 8;
 
 export function createViews({ shop, say, onRemind, onClose, onAsked, onOpen, toast }) {
   let open = null; // nameKey of the customer on screen
-  let query = "";
-  let all = false;
+  let query = "", group = "ask", band = null, span = 7, all = false;
   let reminder = null; // { key, text } last reminder heard
-  const unfolded = new Set();
   let scrollBack = 0;
+  let data = null;
 
   function reason(c) {
     if (c.balance < 0) return t("why_adv", { amt: money(c.balance) });
@@ -41,119 +26,90 @@ export function createViews({ shop, say, onRemind, onClose, onAsked, onOpen, toa
     const few = c.why === "asked" || c.why === "early" ? c.why + (c.days < 2 ? c.days : "") : c.why;
     return t("why_" + few, { n: c.days, d: c.promise ? niceDate(c.promise.date) : "" });
   }
-  const why = (c) => el("span", "why" + (c.why === "promise_due" ? " late" : ""), reason(c));
-
-  function row(c) {
-    const b = button("row", undefined, () => show(c.key));
-    b.append(face(c.name), box("span", "who", el("span", "name", c.name), why(c)), el("span", "amt", c.balance > 0 ? money(c.balance) : ""));
-    return box("li", "", b);
-  }
-  const list = (items) => box("ul", "rows", ...items.map(row));
-
-  function group(id, items) {
-    if (!items.length) return "";
-    const d = box("details", "group", box("summary", "", el("span", "", t(id)), el("span", "count", String(items.length))), list(items));
-    d.open = unfolded.has(id);
-    d.ontoggle = () => (d.open ? unfolded.add(id) : unfolded.delete(id));
-    return d;
-  }
 
   async function load() {
     const [stored, metas] = await Promise.all([allEntries(), allMeta()]);
     const today = todayIST();
     const meta = Object.fromEntries(metas.map((m) => [m.nameKey, m]));
     const entries = stored.filter((e) => e.book !== "kharcha");
-    return {
-      meta, today, sums: totals(entries, meta, today), people: customersOf(entries, meta, today), ranked: collect(entries, meta, today),
+    data = {
+      entries, meta, today, sums: totals(entries, meta, today), people: customersOf(entries, meta, today), ranked: collect(entries, meta, today),
       mine: stored.filter((e) => e.book === "kharcha"),
     };
+    return data;
   }
 
-  function ages(bands, due) {
-    const bar = el("div", "bar");
-    bar.setAttribute("aria-hidden", "true");
-    const key = el("ul", "key");
-    bands.forEach((v, i) => {
-      if (v) { const s = el("span", "b" + i); s.style.flexGrow = v / due; bar.append(s); }
-      key.append(box("li", "", el("span", "dot b" + i), el("span", "", t("b" + i)), el("b", "", money(v))));
-    });
-    return box("figure", "ages", bar, key, el("figcaption", "small", t("ageTitle")));
+  const inBand = (c, today) => c.open.some((r) => { const a = daysBetween(r.date, today); return a >= (band ? AGE_BANDS[band - 1] : 0) && a < (AGE_BANDS[band] ?? Infinity); });
+
+  function row(c) {
+    const b = button("row", undefined, () => show(c.key));
+    b.append(face(c.name), box("span", "who", el("span", "name", c.name), el("span", "why" + (c.why === "promise_due" ? " late" : ""), reason(c))), c.balance > 0 ? rupees(c.balance, "amt") : el("span", "amt", ""));
+    return box("li", "", b);
   }
 
-  // The first person to ask, as one clear thing to do.
-  function first(c) {
-    const card = box("section", "first",
-      box("div", "firstline", face(c.name), box("div", "who", el("h2", "", t("askFirst", { name: c.name })), why(c)), el("strong", "amt", money(c.balance))));
-    if (c.promise?.said) card.append(el("q", "", c.promise.said));
-    card.append(button("main", t("remindBtn"), () => show(c.key)));
-    return card;
+  // Everyone, as one list with a sliding filter. Only the list is redrawn while typing.
+  function people(d) {
+    const clear = d.people.filter((c) => c.balance <= 0);
+    const groups = { ask: d.ranked.ask, wait: d.ranked.wait, rest: d.ranked.rest, clear };
+    const everyone = Object.values(groups).flat();
+    const input = el("input");
+    input.id = "find";
+    input.type = "search";
+    input.placeholder = t("find");
+    input.setAttribute("aria-label", t("find"));
+    input.value = query;
+    const list = el("ul", "rows"), foot = el("div");
+    const seg = pickOne(t("people"), Object.entries(groups).map(([id, g]) => [id, t("f_" + id), g.length]), band === null ? group : "", (id) => { group = id; band = null; all = false; paintHome(data); });
+    const fill = () => {
+      const q = query.trim().toLowerCase();
+      const hits = q ? everyone.filter((c) => c.name.toLowerCase().includes(q) || c.key.includes(q)) : band !== null ? everyone.filter((c) => c.balance > 0 && inBand(c, d.today)) : groups[group];
+      list.replaceChildren(...hits.slice(0, all || q ? 200 : FIRST).map(row));
+      foot.replaceChildren();
+      if (!hits.length) foot.append(el("p", "sub", t(q ? "noMatch" : group === "ask" ? "askNone" : "noMatch")));
+      else if (!q && hits.length > FIRST) foot.append(button("pill wide", all ? t("showLess") : t("showAll", { n: hits.length }), () => { all = !all; fill(); }));
+    };
+    input.oninput = () => { query = input.value; fill(); };
+    fill();
+    return tile("w-people", t("people"), box("div", "tools2", seg, input), list, foot);
   }
 
-  function tries(lines) {
-    return box("div", "tries inline", ...lines.map((line) => { const b = button("chip", line, () => say(line)); b.lang = "hi"; return b; }));
-  }
+  const tries = (lines) => box("div", "tries inline", ...lines.map((line) => { const b = button("chip", line, () => say(line)); b.lang = "hi"; return b; }));
 
   function paintHome(d) {
     const page = $("home");
-    const typing = document.activeElement?.id === "find";
-    page.textContent = "";
+    const keep = page.offsetHeight;
+    page.style.minHeight = keep + "px"; // no jump while the widgets are rebuilt
     if (!d.people.length) {
-      page.append(box("div", "hero", el("h1", "", t("emptyT")), el("p", "sub", t("emptyB"))), tries(t("tries").slice(1, 3)));
-      return;
-    }
-    const late = d.sums.bands.slice(AGE_BANDS.indexOf(30) + 1).reduce((a, b) => a + b, 0);
-    page.append(box("div", "hero",
-      box("h1", "", el("span", "big", money(d.sums.due)), el("span", "unit", t("collectT"))),
-      el("p", "sub", d.sums.owing ? t(d.sums.owing === 1 ? "outSub1" : "outSub", { n: d.sums.owing, late: money(late) }) : t("outNone")),
-      d.sums.due ? ages(d.sums.bands, d.sums.due) : null));
-
-    const clear = d.people.filter((c) => c.balance <= 0);
-    const { ask, wait, rest } = d.ranked;
-    page.append(tries(t("tries")));
-    if (ask.length) page.append(first(ask[0]));
-
-    const head = box("div", "sechead", el("h2", "", t("ask")));
-    if (d.people.length > 8) {
-      const input = el("input");
-      input.id = "find";
-      input.type = "search";
-      input.placeholder = t("find");
-      input.setAttribute("aria-label", t("find"));
-      input.value = query;
-      input.oninput = () => { query = input.value; refresh(); };
-      head.append(input);
-    }
-    page.append(head);
-    const q = query.trim().toLowerCase();
-    if (q) {
-      const hits = [...ask, ...wait, ...rest, ...clear].filter((c) => c.name.toLowerCase().includes(q) || c.key.includes(q));
-      page.append(hits.length ? list(hits) : el("p", "sub", t("noMatch")));
+      page.replaceChildren(box("section", "tile w-empty", el("h1", "", t("emptyT")), el("p", "sub", t("emptyB"))), tries(t("tries").slice(1, 3)), toggles());
     } else {
-      const more = ask.slice(1);
-      page.append(ask.length ? list(all ? more : more.slice(0, FIRST)) : el("p", "sub", t("askNone")));
-      if (more.length > FIRST) page.append(button("pill wide", all ? t("showLess") : t("showAll", { n: more.length }), () => { all = !all; refresh(); }));
-      page.append(box("div", "groups", group("wait", wait), group("rest", rest), group("clear", clear)));
+      const ask = d.ranked.ask;
+      page.replaceChildren(...[
+        d.sums.due ? W.ring(d.sums.bands, d.sums.due, band, (i) => { band = i; all = false; paintHome(data); }) : null,
+        ask.length ? W.deck(ask, reason, (c) => show(c.key)) : null,
+        tries(t("tries")), toggles(), W.today(d.sums, onClose), W.book(d.entries),
+        W.bars(flow(d.entries, d.today, span), span, (n) => { span = n; paintHome(data); }),
+        ask.length ? W.slider(ask, d.sums.due) : null,
+        W.promises(d.people.filter((c) => c.balance > 0), d.today, show), people(d),
+      ].filter(Boolean));
     }
-    page.append(box("div", "dayend", el("p", "", t("today", { given: money(d.sums.given), got: money(d.sums.got) })), button("pill", t("closeDay"), onClose)));
-    if (typing) { const i = $("find"); i.focus(); i.setSelectionRange(query.length, query.length); }
+    page.style.minHeight = "";
   }
 
   const link = (c, today) => `${location.origin}/s#${packStatement(statementOf(c, shop(), today))}`;
 
-  function remindBox(c, m, today) {
+  function remindTile(c, m, today) {
     const pick = el("select");
     for (const [code, name] of REMIND_LANGS) { const o = el("option", "", name); o.value = code; pick.append(o); }
     pick.value = m.lang || "hi-IN";
     pick.setAttribute("aria-label", t("remindLang"));
     pick.onchange = () => { reminder = null; patchMeta(c.key, { lang: pick.value }).then(refresh); };
-    if (reminder?.key !== c.key) return box("section", "remind", box("div", "ask", pick, button("main", t("hear"), () => onRemind(c, pick.value))));
-
+    if (reminder?.key !== c.key) {
+      const go = button("main", t("hear"), () => onRemind(c, pick.value));
+      go.prepend(icon("bell"));
+      return tile("remind", t("remindTitle"), box("div", "ask", pick, go));
+    }
     const phone = el("input");
-    phone.id = "rPhone";
-    phone.type = "tel";
-    phone.maxLength = 16;
-    phone.value = m.phone || "";
-    phone.placeholder = t("phone");
+    Object.assign(phone, { id: "rPhone", type: "tel", maxLength: 16, value: m.phone || "", placeholder: t("phone") });
     phone.setAttribute("aria-label", t("phone"));
     phone.setAttribute("aria-describedby", "rHint");
     const send = el("a", "main wa", t("sendWa"));
@@ -171,29 +127,18 @@ export function createViews({ shop, say, onRemind, onClose, onAsked, onOpen, toa
     words.lang = pick.value;
     const hint = el("p", "small", `${t("phoneHint")} ${t("withLink")}`);
     hint.id = "rHint";
-    return box("section", "remind", words, box("div", "ask", phone, send), hint);
+    return tile("remind ready", t("remindTitle"), words, box("div", "ask", phone, send), hint);
   }
 
   const dayLabel = (date, today) => (date === today ? t("today1") : niceDate(date));
-
-  function history(c, today) {
-    return box("ul", "rows book", ...[...c.list].sort((a, b) => (a.date + a.at < b.date + b.at ? 1 : -1)).map((e) => {
-      const pay = e.direction === "payment";
-      return box("li", "entry", el("span", "day", dayLabel(e.date, today)),
-        box("span", "who", el("span", "kind", t(pay ? "gave" : "took")), e.said ? el("q", "", e.said) : e.note ? el("span", "why", e.note) : null),
-        el("span", "amt" + (pay ? " in" : ""), (pay ? "− " : "") + money(e.amount)));
-    }));
-  }
 
   function paintPerson(d) {
     const page = $("person");
     const ranked = [...d.ranked.ask, ...d.ranked.wait, ...d.ranked.rest];
     const c = open && (ranked.find((x) => x.key === open) || d.people.find((x) => x.key === open));
-    page.textContent = "";
     page.hidden = !c;
     $("home").hidden = Boolean(c);
-    if (!c) { open = null; return; }
-    const m = d.meta[c.key] || {};
+    if (!c) { open = null; page.replaceChildren(); return; }
     const name = el("h1", "", c.name);
     name.tabIndex = -1;
     const facts = [];
@@ -204,78 +149,80 @@ export function createViews({ shop, say, onRemind, onClose, onAsked, onOpen, toa
     const see = el("a", "pill", t("see"));
     see.href = url;
     see.target = "_blank";
-    page.append(
-      button("pill back", t("back"), () => (history_ok() ? window.history.back() : show(null))),
-      box("div", "hero person", box("div", "firstline", face(c.name), name),
-        box("p", "", el("span", "big", money(c.balance)), el("span", "unit", t(c.balance > 0 ? "collectT" : c.balance < 0 ? "extra" : "paidUp"))),
-        facts.length ? el("p", "sub", facts.join(". ")) : null, c.promise?.said ? el("q", "", c.promise.said) : null));
-    if (c.balance > 0) page.append(remindBox(c, m, d.today));
-    page.append(tries(t("triesOne")), box("div", "sechead", el("h2", "", t("khata")),
-      box("div", "ask", button("pill", t("copy"), () => navigator.clipboard.writeText(url).then(() => toast(t("copied")), () => toast(t("err")))), see)), history(c, d.today));
+    see.prepend(icon("open"));
+    const copy = button("pill", t("copy"), () => navigator.clipboard.writeText(url).then(() => toast(t("copied")), () => toast(t("err"))));
+    copy.prepend(icon("link"));
+    const back = button("pill back", t("back"), () => (window.history.state?.c ? window.history.back() : show(null)));
+    back.prepend(icon("back"));
+    const history = box("ul", "rows log", ...[...c.list].sort((a, b) => (a.date + a.at < b.date + b.at ? 1 : -1)).map((e) => {
+      const pay = e.direction === "payment";
+      return box("li", "entry" + (pay ? " pay" : ""), el("span", "day", dayLabel(e.date, d.today)), box("span", "who", el("span", "kind", t(pay ? "gave" : "took")), e.said ? el("q", "", e.said) : e.note ? el("span", "why", e.note) : null), rupees(e.amount, "amt" + (pay ? " in" : "")));
+    }));
+    page.replaceChildren(...[
+      back,
+      tile("w-hero", "", box("div", "line", face(c.name), name), box("p", "sum", roll(el("strong"), "p:" + c.key, Math.abs(c.balance)), el("span", "", t(c.balance > 0 ? "collectT" : c.balance < 0 ? "extra" : "paidUp"))),
+        facts.length ? el("p", "sub", facts.join(". ")) : null, c.promise?.said ? el("q", "", c.promise.said) : null),
+      c.balance > 0 ? remindTile(c, d.meta[c.key] || {}, d.today) : null, W.line(running(c.list)), tries(t("triesOne")),
+      tile("w-log", t("khata"), box("div", "acts2 left", copy, see), history),
+    ].filter(Boolean));
   }
 
   function paintMine(d) {
     const page = $("mine");
-    page.textContent = "";
     if (!d.mine.length) {
-      page.append(box("div", "hero", el("h1", "", t("mineEmptyT")), el("p", "sub", t("mineEmptyB"))), tries(t("triesMine")));
+      page.replaceChildren(box("section", "tile w-empty", el("h1", "", t("mineEmptyT")), el("p", "sub", t("mineEmptyB"))), tries(t("triesMine")), toggles());
       return;
     }
-    const m = monthOf(d.mine, d.today);
-    const owed = friends(d.mine);
+    const m = monthOf(d.mine, d.today), owed = friends(d.mine);
+    const limit = Number(localStorage.getItem(LIMIT_KEY)) || Math.max(1000, Math.ceil((m.spent * 1.25) / 500) * 500);
     const facts = [t("spentToday", { amt: money(m.today) })];
     if (m.byMonthEnd !== null && m.daysLeft > 0) facts.push(t("pace", { amt: money(m.byMonthEnd) }));
-    page.append(box("div", "hero",
-      box("h1", "", el("span", "big", money(m.spent)), el("span", "unit", t("spentT", { month: monthName(d.today) }))),
-      el("p", "sub", facts.join(" ")), m.left > m.spent ? el("p", "sub", t("leftHand", { left: money(m.left) })) : null), tries(t("triesMine")));
-    if (owed.length) {
-      page.append(box("div", "sechead", el("h2", "", t("friendsT"))), box("ul", "rows", ...owed.map((f) =>
-        box("li", "entry", face(f.name), box("span", "who", el("span", "name", f.name), el("span", "why", t(f.owes > 0 ? "owesYou" : "youOwe"))), el("span", "amt", money(f.owes))))));
-    }
-    if (m.cats.length) {
-      const max = m.cats[0].amount;
-      page.append(box("div", "sechead", el("h2", "", t("whereT"))), box("ul", "cats", ...m.cats.slice(0, 6).map((c) => {
-        const fill = el("i");
-        fill.style.width = Math.max(3, Math.round((c.amount / max) * 100)) + "%";
-        return box("li", "", el("span", "", t("cats")[c.key] || t("cats").other), box("span", "track", fill), el("b", "", money(c.amount)));
-      })));
-    }
-    page.append(box("div", "sechead", el("h2", "", t("entriesT"))), box("ul", "rows book", ...m.rows.slice(0, 40).map((e) =>
-      box("li", "entry", el("span", "day", dayLabel(e.date, d.today)),
-        box("span", "who", el("span", "kind", isBack(e) ? t("gaveBack", { name: e.split.with }) : e.item),
-          el("span", "why", e.split && !isBack(e) ? `${e.split.with}. ${t("yourShare", { amt: money(consumed(e)) })}` : t("cats")[e.category] || t("cats").other)),
-        el("span", "amt" + (isBack(e) ? " in" : ""), money(e.amount))))));
+    if (m.left > m.spent) facts.push(t("leftHand", { left: money(m.left) }));
+    page.replaceChildren(...[
+      W.budget(m.spent, limit, (v) => { localStorage.setItem(LIMIT_KEY, v); refresh(); }),
+      W.heat(m.rows, consumed, d.today), tries(t("triesMine")),
+      tile("w-facts", t("spentT", { month: monthName(d.today) }), ...facts.map((f) => el("p", "m", f))),
+      owed.length ? tile("w-friends", t("friendsT"), box("ul", "rows", ...owed.map((f) => box("li", "entry", face(f.name), box("span", "who", el("span", "name", f.name), el("span", "why", t(f.owes > 0 ? "owesYou" : "youOwe"))), rupees(f.owes, "amt"))))) : null,
+      m.cats.length ? W.where(m.cats) : null, toggles(),
+      tile("w-log", t("entriesT"), box("ul", "rows log", ...m.rows.slice(0, 40).map((e) =>
+        box("li", "entry" + (isBack(e) ? " pay" : ""), el("span", "day", dayLabel(e.date, d.today)),
+          box("span", "who", el("span", "kind", isBack(e) ? t("gaveBack", { name: e.split.with }) : e.item),
+            el("span", "why m", e.split && !isBack(e) ? `${e.split.with}. ${t("yourShare", { amt: money(consumed(e)) })}` : t("cats")[e.category] || t("cats").other)),
+          rupees(e.amount, "amt" + (isBack(e) ? " in" : "")))))),
+    ].filter(Boolean));
   }
 
   let painting = Promise.resolve();
+  const paint = (d) => { paintPerson(d); paintHome(d); paintMine(d); };
   function refresh() {
-    painting = painting.catch(() => {}).then(load).then((d) => { paintPerson(d); paintHome(d); paintMine(d); });
+    painting = painting.catch(() => {}).then(load).then(paint);
     return painting;
   }
 
-  const history_ok = () => Boolean(window.history.state?.c);
   async function show(key, fromBack = false) {
-    if (key && !open) scrollBack = scrollY;
-    if (key !== open) reminder = null;
     const was = open;
+    if (key && !was) scrollBack = scrollY;
+    if (key !== was) reminder = null;
+    if (!fromBack && key) window.history[was && window.history.state?.c ? "replaceState" : "pushState"]({ c: key }, "");
+    await painting.catch(() => {});
+    const d = await load();
     open = key;
-    if (!fromBack && key) window.history[was && history_ok() ? "replaceState" : "pushState"]({ c: key }, "");
     onOpen(key || "");
-    await refresh();
-    if (key === was) return;
-    scrollTo(0, key ? 0 : scrollBack);
-    if (key) $("person").querySelector("h1")?.focus({ preventScroll: true });
+    const swap = () => { paint(d); if (key !== was) scrollTo(0, key ? 0 : scrollBack); };
+    if (key !== was && document.startViewTransition && !calm.matches) await document.startViewTransition(swap).updateCallbackDone;
+    else swap();
+    if (key && key !== was) $("person").querySelector("h1")?.focus({ preventScroll: true });
   }
   addEventListener("popstate", (e) => { if (open || e.state?.c) show(e.state?.c || null, true); });
 
   return {
     refresh, show, open: () => open,
     // On a laptop the customer just spoken about opens beside the conversation; on a phone the page stays put.
-    spokeOf: (key) => (WIDE.matches && key ? show(key) : refresh()),
+    spokeOf: (key) => (WIDE.matches && key && key !== open ? show(key) : refresh()),
     heardReminder: async (key, text) => {
       reminder = { key, text };
       await refresh();
-      $("person").querySelector(".remind")?.scrollIntoView({ block: "center", behavior: "smooth" });
+      $("person").querySelector(".remind")?.scrollIntoView({ block: "center", behavior: calm.matches ? "auto" : "smooth" });
     },
   };
 }

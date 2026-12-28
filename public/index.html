@@ -9,7 +9,7 @@
 <title>Voice Khata: say the udhaar, collect the money</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Devanagari:wght@400..700&family=Tiro+Devanagari+Hindi&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Noto+Sans:wght@400;600&display=swap">
 <link rel="stylesheet" href="/style.css">
 </head>
 <body class="land">
@@ -17,6 +17,8 @@
 <main>
   <section class="hero">
     <div>
+      <canvas id="bigorb" aria-hidden="true"></canvas>
+      <p class="cycle" id="cycle" lang="hi">“रमेश का तीन सौ चालीस उधार”</p>
       <h1>Say the udhaar.<br>Collect the money.</h1>
       <p class="lede">A khata for small shops that you talk to in your own language. It writes down who took what, and tells you whom to ask for money today.</p>
       <a class="main" href="/app?shop=demo">Open the demo shop</a>
@@ -57,29 +59,6 @@
   <section class="end"><h2>See whom Gupta Kirana should ask today</h2><a class="main" href="/app?shop=demo">Open the demo shop</a></section>
 </main>
 <footer class="bar"><span>Built on Sarvam for the Year-End Hackathon.</span><a href="https://github.com/Atishyy27/voice-khata/tree/sarvam">Read the code</a></footer>
-<script type="module">
-import { collect } from "/book.mjs";
-import { demoShop } from "/demo.mjs";
-const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
-const { entries, meta } = demoShop(today);
-const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; n.textContent = text ?? ""; return n; };
-const money = (n) => "₹" + new Intl.NumberFormat("en-IN").format(n);
-const face = (name) => { const n = el("span", "face f" + ([...name].reduce((a, ch) => a + ch.codePointAt(0), 0) % 4), name.split(" ").map((w) => w[0]).join("")); n.setAttribute("aria-hidden", "true"); return n; };
-const date = (d) => new Date(d + "T00:00:00Z").toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "UTC" });
-for (const c of collect(entries, Object.fromEntries(meta.map((m) => [m.nameKey, m])), today).ask.slice(0, 4)) {
-  const li = el("li"), row = el("div", "row"), who = el("span", "who");
-  who.append(el("span", "name", c.name), el("span", c.why === "promise_due" ? "why late" : "why", c.why === "promise_due" ? `Promised to pay by ${date(c.promise.date)}` : `Unpaid for ${c.days} days`));
-  row.append(face(c.name), who, el("span", "amt", money(c.balance)));
-  li.append(row);
-  document.getElementById("live").append(li);
-}
-for (const e of entries.filter((x) => x.nameKey === "anil yadav").reverse()) {
-  const tr = el("tr"), first = el("td"), pay = e.direction === "payment", q = el("q", "", e.said);
-  q.lang = "hi";
-  first.append(el("span", "day", date(e.date)), q);
-  tr.append(first, el("td", "num", pay ? "" : money(e.amount)), el("td", "num", pay ? money(e.amount) : ""));
-  document.getElementById("proof").append(tr);
-}
-</script>
+<script type="module" src="/land.js"></script>
 </body>
 </html>

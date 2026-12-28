@@ -24,3 +24,5 @@ export function packStatement(s: Statement): string;
 export function readStatement(text: string): (Statement & { balance: number }) | null;
 export function toCsv(entries: Entry[]): string;
 export function readBackup(text: string): { entries: Entry[]; meta: (Meta & { nameKey: string })[] } | null;
+export function flow(entries: Entry[], today: string, days: number): { date: string; given: number; got: number }[];
+export function running(list: Entry[]): { date: string; balance: number }[];

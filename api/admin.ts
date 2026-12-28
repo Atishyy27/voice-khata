@@ -81,6 +81,18 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
   }
   try {
     const url = process.env.DATABASE_URL ?? "";
+    const visit = new URL(req.url ?? "/", "http://localhost").searchParams.get("visit");
+    if (visit) {
+      const sql = neon(url);
+      await ensureTable(sql);
+      // "last" is the newest visit. Steps only: what was said is never stored.
+      const rows = await sql`
+        SELECT at, session, ev, kind, reply, stt_ms, parse_ms, first_audio_ms, model, error, props FROM vk_events
+        WHERE session = COALESCE(NULLIF(${visit}, 'last'), (SELECT session FROM vk_events WHERE ev = 'hello' ORDER BY at DESC LIMIT 1))
+        ORDER BY at, id LIMIT 500`;
+      res.statusCode = 200;
+      return res.end(JSON.stringify(rows));
+    }
     const [day, week] = await Promise.all([windowStats(url, 24), windowStats(url, 24 * 7)]);
     const body = { generatedAt: new Date().toISOString(), "24h": day, "7d": week };
     res.statusCode = 200;
