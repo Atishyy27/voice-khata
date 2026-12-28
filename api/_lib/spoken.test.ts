@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { onlySaidNames, saidName, skeleton } from "./spoken";
+import { chosenCustomer, onlySaidNames, saidName, skeleton } from "./spoken";
 import type { Entry } from "./types";
 
 const c = (name: string): Entry => ({ id: name, name, nameKey: name.toLowerCase(), amount: 1, direction: "credit", date: "2026-12-20", at: "x" });
@@ -29,5 +29,31 @@ describe("names the shopkeeper did not say", () => {
     expect(q.nameKey).toBe("ramesh");
     const r = { kind: "remove_last" as const };
     expect(onlySaidNames(two, r, "हटा दो")).toBe(r);
+  });
+});
+
+describe("one spoken amount", () => {
+  const e = (nameKey: string, amount: number) => ({ name: nameKey, nameKey, amount, direction: "credit" as const, dayOffset: 0 });
+  it("is one entry even when the model lists every Ramesh", () => {
+    for (const second of [340, 0]) {
+      const r = onlySaidNames(two, { kind: "add", entries: [e("ramesh sharma", 340), e("ramesh doodhwala", second)] }, "रमेश का 340 उधार लिखो");
+      expect(r.entries).toEqual([e("ramesh", 340)]);
+    }
+  });
+  it("keeps two people and two amounts apart", () => {
+    const both = [e("anil", 500), e("anil", 200)];
+    expect(onlySaidNames(two, { kind: "add", entries: both }, "अनिल का 500 उधार, कल 200 दिया था").entries).toEqual(both);
+  });
+});
+
+describe("a bare name answering which Ramesh", () => {
+  const cs = [{ name: "Ramesh Sharma", nameKey: "ramesh sharma" }, { name: "Ramesh Doodhwala", nameKey: "ramesh doodhwala" }];
+  const state = { entries: two, lastIds: [], pending: { intent: { kind: "add" as const, entries: [] }, candidates: cs } };
+  it("is read without the model", () => {
+    for (const t of ["शर्मा जी वाले", "Sharma ji", "ರಮೇಶ್ ಶರ್ಮಾ"]) expect(chosenCustomer(state, t)?.nameKey).toBe("ramesh sharma");
+    expect(chosenCustomer(state, "दूध वाला")?.nameKey).toBe("ramesh doodhwala");
+  });
+  it("leaves anything longer or unclear to the model", () => {
+    for (const t of ["रमेश", "शर्मा का टोटल कितना है", "शर्मा का 50 लिखो", "हटा दो"]) expect(chosenCustomer(state, t)).toBeNull();
   });
 });

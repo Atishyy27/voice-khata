@@ -1,5 +1,6 @@
 import { matchCustomers, normKey } from "./ledger";
-import type { Entry, Intent } from "./types";
+import { extractAmounts } from "./numbers";
+import type { Entry, Intent, ParsedEntry, SessionState } from "./types";
 
 // Consonant skeletons, so "शर्मा", "ಶರ್ಮಾ" and "sharma" compare as the same sound. Vowels and aspiration are dropped:
 // this only has to tell whether a word was said at all.
@@ -40,7 +41,38 @@ export function onlySaidNames(entries: Entry[], intent: Intent, text: string): I
     const key = saidName(entries, x.nameKey, text);
     return key === x.nameKey ? x : { ...x, name: key, nameKey: key };
   };
-  if (intent.kind === "add") return { ...intent, entries: intent.entries?.map(fix) };
+  if (intent.kind === "add") return { ...intent, entries: onePerAmount(intent.entries?.map(fix) ?? [], text) };
   if (intent.kind === "query_total") return fix(intent);
   return intent;
+}
+
+// For one spoken "Ramesh" the model sometimes lists every Ramesh it was shown. One amount said is one entry per name.
+function onePerAmount(entries: ParsedEntry[], text: string): ParsedEntry[] {
+  const heard = extractAmounts(text);
+  if (entries.length < 2 || heard.length !== 1) return entries;
+  const out = new Map<string, ParsedEntry>();
+  for (const e of entries) {
+    const key = normKey(e.nameKey || e.name);
+    if (!out.has(key)) out.set(key, { ...e, amount: heard[0] });
+  }
+  return [...out.values()];
+}
+
+const FILLER = new Set(
+  ("ji wale wala wali vale vala ka ki ko ke se haan han the one bhai bhaiya " +
+    "जी वाले वाला वाली का की को के से हाँ हां भाई भैया").split(" "),
+);
+
+// "Which Ramesh?" answered with just a name ("शर्मा जी वाले") needs no model. null = more was said, or it is unclear.
+export function chosenCustomer(state: SessionState, text: string): Intent | null {
+  const choices = state.pending?.candidates ?? [];
+  if (!choices.length || extractAmounts(text).length) return null;
+  const words = normKey(text).split(" ").filter((w) => w && !FILLER.has(w)).map(skeleton);
+  const whole = skeleton(normKey(text).replace(/ /g, "")); // "दूध वाला" is one word in the khata
+  const clear = words.length > 0 && words.every((w) => w.length >= 2);
+  const fits = choices.filter((c) => {
+    const name = c.nameKey.split(" ").map(skeleton);
+    return name.some((t) => t.length >= 2 && t === whole) || (clear && words.every((w) => name.some((t) => t.startsWith(w))));
+  });
+  return fits.length === 1 ? { kind: "clarify_answer", name: fits[0].name, nameKey: fits[0].nameKey } : null;
 }
