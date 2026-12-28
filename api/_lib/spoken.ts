@@ -108,10 +108,56 @@ export function asQuestion(entries: Entry[], intent: Intent, text: string, open?
   }
   if (intent.kind === "query_give") {
     const who = intent.nameKey ? intent : open;
+    // "Mohan ko 100 diye maine udhaar" tells, it does not ask.
+    if (said && who?.nameKey && /(^|\s)(diy[aei]|de diy[ae]|gave|दिया|दिए|दिये|दी)(\s|$)/i.test(text) && !/(kya|क्या|should|can i|\?)/i.test(text)) return { kind: "add", entries: [{ name: who.name ?? who.nameKey, nameKey: who.nameKey, amount: said, direction: "credit", dayOffset: 0 }] };
     return { ...intent, name: who?.name ?? "", nameKey: who?.nameKey ?? "", amount: said };
   }
   if (intent.kind === "query_need" || (NEEDS.test(text) && WHOM.test(text) && said >= 100 && ["add", "mine", "other", "query_collect"].includes(intent.kind))) return { kind: "query_need", amount: said };
   return intent;
+}
+
+// "Mohan ka paanch sau, na na, chaar sau likho": he corrected himself in one breath, so only the last amount counts. A tester
+// said it in Gujarati on 28 Dec 2026 and "na na" was taken for a customer called Nana.
+const NO_WORD = /^(na|naa|nahi|nahin|nai|no|nope|sorry|galat|arre|are|ना|नहीं|नही|नको|गलत|अरे|सॉरी|ના|નહીં|નહિ|અરે|না|নয়|ਨਹੀਂ|ਨਾ|இல்லை|இல்ல|కాదు|లేదు|వద్దు|ಅಲ್ಲ|ಇಲ್ಲ|ಬೇಡ|അല്ല|ഇല്ല|ନା|ନାହିଁ)$/iu;
+const NO_TWICE = /^(nana|nahinahi|नाना|નાના|নানা|ਨਾਨਾ|ନାନା)$/iu;
+const COIN = /^(rupaye|rupay|rupees?|rs|रुपये|रुपए|रुपया|રૂપિયા|টাকা|ਰੁਪਏ|ரூபாய்|రూపాయలు|ರೂಪಾಯಿ|രൂപ|ଟଙ୍କା)$/iu;
+const AND = /^(aur|and|or|plus|और|तथा|आणि|અને|ને|এবং|আর|ਅਤੇ|ਤੇ|மற்றும்|மேலும்|మరియు|ಮತ್ತು|പിന്നെ|ଓ|ଏବଂ)$/iu;
+// Round hundreds in scripts numbers.ts does not read. Used only to notice that the model kept the amount he took back.
+const HUNDREDS: Record<string, number> = Object.fromEntries(([[100, "ನೂರು நூறு వంద સો একশো शंभर നൂറ് ਸੌ"], [200, "ಇನ್ನೂರು இருநூறு బస్సో બસો দুশো दोनशे ഇരുനൂറ്"], [300, "ಮುನ್ನೂರು முந்நூறு ત્રણસો তিনশো तीनशे മുന്നൂറ്"], [400, "ನಾನೂರು நானூறு ચારસો চারশো चारशे നാനൂറ്"], [500, "ಐನೂರು ஐநூறு પાંચસો পাঁচশো पाचशे അഞ്ഞൂറ്"], [600, "ಆರುನೂರು அறுநூறு છસો ছয়শো सहाशे അറുനൂറ്"], [700, "ಏಳುನೂರು எழுநூறு સાતસો সাতশো सातशे എഴുനൂറ്"], [800, "ಎಂಟುನೂರು எண்ணூறு આઠસો আটশো आठशे എണ്ണൂറ്"], [900, "ಒಂಬೈನೂರು தொள்ளாயிரம் નવસો নয়শো नऊशे തൊള്ളായിരം"]] as [number, string][]).flatMap(([n, w]) => w.split(" ").map((x) => [normKey(x), n])));
+export function changedHisMind(raw: Intent, text: string, entries: Entry[] = []): Intent {
+  if (raw.kind !== "add" && raw.kind !== "correct") return raw;
+  const toks = normKey(text).split(" ").filter(Boolean);
+  const isNo = (n: string) => { const k = normKey(n); return !!k && k.split(" ").every((w) => NO_WORD.test(w) || NO_TWICE.test(w)); };
+  for (let i = 1; i < toks.length - 1; i++) {
+    // "Nana" in one word is a name when he is a customer, or when "aur" comes before him.
+    const oneWord = NO_TWICE.test(toks[i]) && !AND.test(toks[i - 1]) && !matchCustomers(entries, "nana").length;
+    const twice = oneWord || (NO_WORD.test(toks[i]) && NO_WORD.test(toks[i + 1]));
+    if (!NO_WORD.test(toks[i]) && !twice) continue;
+    let to = i + 1;
+    while (to < toks.length && NO_WORD.test(toks[to])) to++;
+    const before = toks.slice(0, i), after = toks.slice(to), last = before.filter((t) => !COIN.test(t)).slice(-1).join(" ");
+    const first = extractAmounts(before.join(" ")), now = extractAmounts(after.join(" "));
+    // Number words we cannot read in this script: the model's reading of them is used instead.
+    const blind = twice && !first.length && !now.length;
+    // The old amount is readable and the new one is not: ask, rather than write the one he took back.
+    if (twice && first.length && !now.length && raw.kind === "add" && raw.entries?.length === 1 && first.includes(raw.entries[0].amount)) return { ...raw, entries: [{ ...raw.entries[0], amount: 0, calc: undefined }] };
+    // "500 diye, Raju ko nahi diya, Sita 400" is a list. A change of mind comes right after the amount, or says no twice.
+    if (!blind && (!first.length || (!twice && !extractAmounts(last).length) || now.length !== 1 || !extractAmounts(after.slice(0, 5).join(" ")).length)) continue;
+    if (raw.kind === "correct") {
+      // "Mohan ka 200 nahi 20 tha" changes the old 200. With no such entry he is still saying a new one, and nothing old may move.
+      const who = raw.of?.nameKey ? raw.of : raw.fix?.nameKey ? raw.fix : undefined, amount = now[0] ?? raw.fix?.amount, was = first[first.length - 1] ?? raw.of?.amount;
+      if (!amount || !who?.nameKey || isNo(who.nameKey) || (was && entries.some((e) => e.amount === was && matchCustomers(entries, who.nameKey!).some((c) => c.nameKey === e.nameKey)))) return raw;
+      return { kind: "add", entries: [{ name: who.name || who.nameKey, nameKey: who.nameKey, amount, direction: raw.fix?.direction ?? "credit", dayOffset: 0 }] };
+    }
+    const real = (raw.entries ?? []).filter((e) => normKey(e.nameKey || e.name) && !isNo(e.nameKey || e.name)), no = (raw.entries ?? []).find((e) => isNo(e.nameKey || e.name));
+    const sum = /(\d+)\s*\+\s*(\d+)\s*$/.exec(real[0]?.calc ?? ""); // it once added the two: 500 + 400
+    const amount = now[0] ?? no?.amount ?? (sum ? Number(sum[2]) : undefined) ?? (real.length > 1 && real.every((e) => e.nameKey === real[0].nameKey) ? real[real.length - 1].amount : undefined);
+    const took = blind ? before.map((t) => HUNDREDS[t]).filter(Boolean).pop() : undefined;
+    if (!amount && took && real.length === 1 && real[0].amount === took) return { ...raw, entries: [{ ...real[0], amount: 0, calc: undefined }] }; // asks how much
+    const e = real.find((x) => x.amount === amount) ?? real[0];
+    if (e && amount) return { ...raw, entries: [{ ...e, amount, calc: undefined }] };
+  }
+  return raw;
 }
 
 // Said on the "my money" page but plainly about the shop: a customer by name, udhaar or jama, whom to collect from.

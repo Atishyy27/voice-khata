@@ -36,6 +36,8 @@ const S = [
   // Questions before the goods leave, and cash needed by a day: answered, never written.
   ["hi", "khata", [["Anil Yadav ko 300 udhaar doon?", /नहीं|तक दीजिए|दे सकते/], ["मोहन को पाँच सौ का उधार दूँ या नहीं", /अभी नहीं.*नहीं लौटाया/], ["Priyanka ko 200 udhaar dena chahiye kya", /पुराना हिसाब नहीं/], ["kal 1500 chahiye, kisse maangu", /1,500 के लिए/]]],
   ["en", "khata", [["Should I give Anil Yadav 100 more on credit?", /Not yet|up to|you can give/], ["Mohan took goods worth 90 on credit", [cr("mohan verma", 90)]], ["I need 2000 tomorrow, whom should I ask", /To get ₹2,000/]]],
+  // Said in one breath by testers on 28 Dec 2026.
+  ["hi", "khata", [["Mohan ka paanch sau, na na, chaar sau likho", [cr("mohan verma", 400)]], ["મોહનના 500, ના ના, 400 લખો", [cr("mohan verma", 400)]]]],
   // The assistant runs the app itself, and finds the right book from any page. "> x" is an act on the app.
   ["hi", "khata", [["reports dikhao", ["> go reports"]], ["dark mode kar do", ["> set dark true"]], ["rakam chhupa do", ["> set hide true"]], ["Mohan ko yaad dilao", ["> remind mohan verma"]]]],
   ["hi", "khata", [["chai 20 auto 50", ["> go money", "$ 20", "$ 50"]], ["Mohan ka 60 udhaar likho", ["> go today", cr("mohan verma", 60)]]]],

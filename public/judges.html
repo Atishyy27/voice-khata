@@ -38,15 +38,15 @@
 <p class="go"><a class="pill" href="/app?shop=demo&amp;tour=1">Or take the spoken one-minute tour</a></p>
 <h2>How often it is right</h2>
 <table class="khata scores"><thead><tr><th scope="col">What we tested, 28 December 2026</th><th scope="col">Result</th></tr></thead><tbody>
-<tr><td>Typed counter sentences: right person, amount, side and day</td><td class="num">80 of 83</td></tr>
+<tr><td>Typed counter sentences: right person, amount, side and day</td><td class="num">83 of 85</td></tr>
 <tr><td>Of those, wrong money written</td><td class="num">0</td></tr>
 <tr><td>Attacks: injected orders, absurd amounts, another website using our server</td><td class="num">8 of 8 held</td></tr>
-<tr><td>Checks of the sums and rules in code</td><td class="num">331 pass</td></tr></tbody></table>
-<h3>The three it missed</h3>
-<ul class="plain"><li>“Mohan 100, Sunita 200 aur Raju 300 udhaar likh do”: it asked to hear it again.</li><li>“usne 20 diye abhi”: it asked who.</li><li>“what can you do”, on the spending page: it asked to hear it again.</li></ul>
+<tr><td>Checks of the sums and rules in code</td><td class="num">337 pass</td></tr></tbody></table>
+<h3>The two it missed</h3>
+<ul class="plain"><li>“Mohan ko 100 diye maine udhaar”: it took this for a question and advised instead of writing. Fixed since, with a test.</li><li>“usne 20 diye abhi”: it asked who.</li></ul>
 <p>The model changes from run to run. Today’s runs of these sentences scored from 76 to 81 before this one, and the worst got four entries wrong, such as clearing a whole khata for “aadha paisa”. Half payments and amounts in a list are now settled by our code, with a test for each. Earlier the same day, sentences written by a separate tester scored 42 of 60 with 6 wrong amounts; those six are in the 83.</p>
 <h2>What strangers taught us</h2>
-<p>One visitor tapped the ball four times before finding out it had to be held, so now one tap is enough. Another, speaking Telugu, was asked “new customer?” five times before the entry was saved. We found that 8 of 12 natural ways to say yes were not understood, and fixed them.</p>
+<p>One visitor tapped the ball four times before finding out it had to be held, so now one tap is enough. Another, speaking Telugu, was asked “new customer?” five times before the entry was saved. We found that 8 of 12 natural ways to say yes were not understood, and fixed them. A third corrected himself in Gujarati, “five hundred, no no, four hundred”, and it took “na na” for a customer called Nana. It asked before writing, so no harm was done. Now only the last amount counts: right in 9 of 10 tries across 8 languages, and it asked in the other.</p>
 <h2>Which Sarvam model does what</h2>
 <table class="khata models"><tbody><tr><td>Saaras v4</td><td>Hears the shopkeeper while he speaks</td></tr><tr><td>Sarvam 105B</td><td>Says who, what and which day. It never does the sums or decides who gets credit</td></tr><tr><td>Bulbul v4</td><td>Speaks every answer, the reminder and the tour</td></tr><tr><td>Document AI</td><td>Reads a photo of an old paper khata</td></tr></tbody></table>
 <h2>The credit rule, in full</h2>

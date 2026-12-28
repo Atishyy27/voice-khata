@@ -10,7 +10,7 @@ import { reminder } from "./reminder";
 import { greeting, say } from "./replies";
 import { appendToSheet, rowsFor, sheetUrl } from "./sheet";
 import { friends } from "./paisa";
-import { asQuestion, aboutShop, chosenCustomer, isUndo, appWords, heardAny, isHalf, leftSomeoneOut, namesOther, onlySaidNames, skeleton } from "./spoken";
+import { asQuestion, changedHisMind, aboutShop, chosenCustomer, isUndo, appWords, heardAny, isHalf, leftSomeoneOut, namesOther, onlySaidNames, skeleton } from "./spoken";
 import { track } from "./telemetry";
 import { Ears, Mouth, voiceReady } from "./voice";
 import type { MetaMap } from "./book";
@@ -530,7 +530,7 @@ export class Session {
       ? { intent: chosen ?? ({ kind: "other" } as Intent), model: "pending" }
       : await parseUtterance(text, { customers: customers(this.state.entries), pending: this.state.pending, open: customers(this.state.entries).find((c) => c.nameKey === this.openKey) });
     if (turn !== this.turn || this.closed) return;
-    if (!direct && !chosen) parsed.intent = asQuestion(this.state.entries, parsed.intent, text, customers(this.state.entries).find((c) => c.nameKey === this.openKey));
+    if (!direct && !chosen) parsed.intent = asQuestion(this.state.entries, changedHisMind(parsed.intent, text, this.state.entries), text, customers(this.state.entries).find((c) => c.nameKey === this.openKey));
     if (leftSomeoneOut(this.state.entries, parsed.intent, text)) {
       const second = await parseUtterance(text, { customers: customers(this.state.entries), pending: this.state.pending });
       if (turn !== this.turn || this.closed) return;
