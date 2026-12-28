@@ -1,5 +1,5 @@
 # Walks the live app as a visitor would, on five screen sizes, and saves pictures: python scripts/walk.py <url> <folder>
-import json, os, sys, time
+import json, os, re, sys, time
 from playwright.sync_api import sync_playwright
 base, out = sys.argv[1].split()[0].rstrip("/"), sys.argv[2]
 errs, LOGS, VOICE = [], [], []
@@ -32,7 +32,7 @@ with sync_playwright() as pw:
     def page(w, h, locale="en-IN"):
         c = b.new_context(viewport={"width": w, "height": h}, locale=locale)
         c.add_init_script("if (!location.search.includes('tour')) localStorage.setItem('vk-tour', '1')")
-        if len(sys.argv) > 3: c.route(base + "/**", local)
+        if len(sys.argv) > 3: c.route(re.compile("^" + re.escape(base) + "/(?!worklet)"), local)  # a sound worklet is fetched off the page and stalls if caught
         p = c.new_page()
         p.on("console", lambda m: errs.append(m.text) if m.type == "error" else None)
         p.on("response", lambda r: VOICE.append(f"{r.url.rsplit('/', 1)[1]} {r.status}") if r.url.endswith(".mp3") else None)
@@ -112,7 +112,7 @@ with sync_playwright() as pw:
             if how == "silent": v.wait_for_timeout(7500); print("voice silent ends:", v.locator("#status").text_content(), "| turns", v.locator(".turn").count()); errs.extend([] if v.locator(".turn").count() == 0 else ["silence left a turn"])
             else:
                 try: until(v, "() => { const r = document.querySelector('.turn .bubble.bot > div:first-child'); return r && r.textContent.length > 3 }", ms=20000)
-                except TimeoutError: errs.append(f"voice {how}: no answer, status " + v.locator("#status").text_content() + ", console " + str(errs[-3:]) + ", audio " + str(v.evaluate("async () => { const c = new AudioContext(); const r = await Promise.race([c.resume().then(() => 'runs'), new Promise(k => setTimeout(() => k('stuck'), 2000))]); let m; try { m = (await navigator.mediaDevices.getUserMedia({audio: true})).getAudioTracks()[0].label } catch (e) { m = e.name } return [r, c.state, m] }"))); v.close(); continue
+                except TimeoutError: errs.append(f"voice {how}: no answer, status " + v.locator("#status").text_content() + ", steps " + str([(e["ev"], e.get("code") or e.get("to")) for e in LOGS[-8:]]) + ", audio " + str(v.evaluate("async () => { const c = new AudioContext(); const r = await Promise.race([c.resume().then(() => 'runs'), new Promise(k => setTimeout(() => k('stuck'), 2000))]); let m; try { m = (await navigator.mediaDevices.getUserMedia({audio: true})).getAudioTracks()[0].label } catch (e) { m = e.name } return [r, c.state, m] }"))); v.close(); continue
                 said = v.locator(".bubble.bot > div:first-child").first.inner_text(); print("voice", how, "=>", v.locator(".turn").first.inner_text().replace("\n", " / ")[:160])
                 if "340" not in said: errs.append(f"voice {how}: {said}")
             v.close()
