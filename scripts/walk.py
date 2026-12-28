@@ -30,6 +30,7 @@ with sync_playwright() as pw:
     b = pw.chromium.launch(headless=True, args=["--password-store=basic", "--mute-audio", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"])
     def page(w, h, locale="en-IN"):
         c = b.new_context(viewport={"width": w, "height": h}, locale=locale)
+        c.add_init_script("if (!location.search.includes('tour')) localStorage.setItem('vk-tour', '1')")
         if len(sys.argv) > 3: c.route(base + "/**", local)
         p = c.new_page()
         p.on("console", lambda m: errs.append(m.text) if m.type == "error" else None)
@@ -76,6 +77,14 @@ with sync_playwright() as pw:
     n = page(390, 844); n.goto(base + "/app"); n.wait_for_selector(".w-setup"); ready(n); n.wait_for_timeout(600); shot(n, "setup1-390"); audit(n, "setup 390"); n.fill(".w-setup input", "Sharma Store"); n.click(".w-setup .main"); n.wait_for_selector(".w-setup .lgrid"); n.wait_for_timeout(600); shot(n, "setup2-390"); n.click(".w-setup .main"); n.wait_for_selector(".w-scan"); n.wait_for_timeout(600); shot(n, "setup3-390"); audit(n, "setup3 390"); n.close()
     for pg in ("how", "privacy"): m.goto(base + "/" + pg); m.wait_for_timeout(1200); shot(m, pg + "-390", full_page=True); audit(m, pg + " 390")
     m.goto(st); m.wait_for_selector(".khata"); shot(m, "statement-390"); audit(m, "statement 390")
+    # The first minute, played for real on a phone and on a laptop.
+    for w, h in ((390, 844), (1440, 900)):
+        f = page(w, h); f.goto(B + "&tour=1"); f.wait_for_selector(".story .crowd"); f.wait_for_timeout(1700); shot(f, f"story1-{w}"); f.click(".story .scene"); f.wait_for_timeout(1300); shot(f, f"story2-{w}"); f.click(".story .scene"); f.wait_for_timeout(1300); shot(f, f"story3-{w}")
+        f.click(".story .main"); f.wait_for_selector(".coach"); ready(f); f.wait_for_timeout(900); shot(f, f"coach-{w}"); audit(f, f"coach {w}")
+        for n in range(4):
+            f.click(".coach .sayline"); f.wait_for_selector(".coach.ok", timeout=25000); f.wait_for_timeout(700); shot(f, f"coach{n + 1}-{w}"); print("tour step", n + 1, "done:", f.locator(".coach h2").inner_text())
+            f.wait_for_selector(".coach:not(.ok) .sayline" if n < 3 else ".finish", timeout=15000)
+        f.wait_for_timeout(700); shot(f, f"finish-{w}"); print("tour end:", f.locator(".finish h2").inner_text()); f.click(".finish .main"); f.close()
     d = page(1440, 900)
     d.goto(base + "/"); d.wait_for_selector("#board .w-deck"); d.wait_for_timeout(2600); shot(d, "land-1440"); shot(d, "landfull-1440", full_page=True); audit(d, "land 1440")
     d.goto(B); d.wait_for_selector("#today .w-deck"); ready(d); d.wait_for_timeout(1300); shot(d, "today-1440"); audit(d, "today 1440")

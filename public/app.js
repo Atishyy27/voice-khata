@@ -6,6 +6,7 @@ import { createPlayer } from "./player.js";
 import { allEntries, allMeta, applyOps, patchMeta, replaceAll, resetDemo, todayIST, useShop } from "./store.js";
 import { applyPrefs, buzz, chime, el, money, setPref, toggles, WIDE } from "./kit.js";
 import { createOrb } from "./orb.js";
+import { createTour, tourSeen } from "./first.js";
 import { customerForm, entryForm } from "./forms.js";
 import { openScan } from "./scan.js";
 import { createViews } from "./views.js";
@@ -352,6 +353,7 @@ function onMessage(ev) {
   }
   let m;
   try { m = JSON.parse(ev.data); } catch { return; }
+  tour.on(m);
   switch (m.t) {
     case "ready":
       clearTimeout(readyTimer);
@@ -617,7 +619,7 @@ function sendText(given) {
   const text = (given || $("textIn").value).trim().slice(0, TEXT_MAX);
   if (!text) return;
   if (!ready || !ws || ws.readyState !== WebSocket.OPEN) {
-    if (pendingText) return toast(t("wait1"));
+    if (pendingText) { toast(t("wait1")); return false; }
     // Not connected yet: show the words now and send them the moment the server is ready.
     $("textIn").value = "";
     initCtx();
@@ -846,6 +848,16 @@ function setup() {
   return step === 3 ? [card, scanTile((sample) => openScan({ sample, lang, toast, changed: async () => { await views.refresh(); connect(); } }))] : [card];
 }
 
+const tour = createTour({
+  say: (line) => sendText(line) !== false,
+  home: () => { document.body.classList.remove("talking"); if (views.open()) views.show(null, true); setTab("today"); },
+  facts: async () => {
+    const d = await views.facts();
+    return { people: d.people.filter((c) => c.balance > 0).map((c) => c.name), due: d.sums.due };
+  },
+});
+$("tourAgain").onclick = () => tour.play();
+
 function triesNow() {
   if (views.open()) return t("triesOne");
   return t({ money: "triesMine", reports: "triesReports", settings: "triesSettings" }[views.tab()] || "tries");
@@ -918,6 +930,7 @@ function paintAll() {
 
 setStatus(t("connecting"));
 const first = location.hash.slice(1);
-paintAll().then(() => setTab(TABS.includes(first) ? first : "today", false));
+const wantTour = new URLSearchParams(location.search).has("tour");
+paintAll().then(() => setTab(TABS.includes(first) ? first : "today", false)).then(() => { if (isDemo && (wantTour || !tourSeen())) tour.play(); });
 log("page_load", { standalone: matchMedia("(display-mode: standalone)").matches, w: innerWidth });
 pickLang(lang);

@@ -278,7 +278,7 @@ export function createViews({ onScan, onAdd, onEdit, onCustomer, onTab, setup, s
   addEventListener("popstate", (e) => { if (open || e.state?.c) show(e.state?.c || null, true); });
 
   return {
-    refresh, show, open: () => open, tab: () => tab,
+    refresh, show, facts: load, open: () => open, tab: () => tab,
     async go(next) {
       const swap = () => { tab = next; open = null; band = null; if (data) paint(data); scrollTo(0, 0); };
       if (open) onOpen("");

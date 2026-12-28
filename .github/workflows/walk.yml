@@ -13,7 +13,7 @@ jobs:
       - uses: actions/checkout@v4
       - run: pip install -q playwright==1.55.0 && playwright install --with-deps chromium
       - env: { URL: "${{ inputs.url }}" }
-        run: mkdir -p shots && python scripts/walk.py "${URL:-$(cat .github/walk-url)}" shots
+        run: mkdir -p shots && python scripts/walk.py "${URL:-$(cat .github/walk-url)}" shots $(grep -q local .github/walk-url && echo public)
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: shots, path: shots, retention-days: 7 }

@@ -23,7 +23,7 @@ const MAX_CLIENT_LOGS = 200;
 const MAX_TYPED = 300;
 const MAX_SAID = 240;
 export const CLIENT_EVENTS = new Set([
-  "land", "entry_hand", "customer_edit", "setup", "tap", "rage", "slow", "scan_open", "scan_rows", "scan_added", "share", "remind_sent", "toggle", "visible",
+  "land", "tour", "entry_hand", "customer_edit", "setup", "tap", "rage", "slow", "scan_open", "scan_rows", "scan_added", "share", "remind_sent", "toggle", "visible",
   "page_load", "lang_pick", "picker_shown", "ws_open", "ws_close", "ready", "mic_ok", "mic_error", "press", "release",
   "barge_in", "first_audio", "view", "tap", "left", "reconnect", "js_error", "sheet_toggle", "turn_timeout",
 ]);
