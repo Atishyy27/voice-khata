@@ -8,6 +8,7 @@ import { isLang } from "./languages";
 import { reminder } from "./reminder";
 import { greeting, say } from "./replies";
 import { appendToSheet, rowsFor, sheetUrl } from "./sheet";
+import { onlySaidNames } from "./spoken";
 import { track } from "./telemetry";
 import { Ears, Mouth, voiceReady } from "./voice";
 import type { Entry, Expense, Intent, KharchaIntent, Op, SessionState } from "./types";
@@ -342,7 +343,9 @@ export class Session {
       ? { intent: { kind: "other" } as Intent, model: "pending" }
       : await parseUtterance(text, { customers: customers(this.state.entries), pending: this.state.pending });
     if (turn !== this.turn || this.closed) return;
-    const intent = asAnswer(this.state, crossCheck(parsed.intent, text), text);
+    const heard = crossCheck(parsed.intent, text);
+    const answer = asAnswer(this.state, heard, text);
+    const intent = answer === heard ? onlySaidNames(this.state.entries, heard, text) : answer;
     const parseMs = Date.now() - parseStart;
 
     const before = this.state.entries;
