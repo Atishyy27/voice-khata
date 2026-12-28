@@ -306,6 +306,17 @@ export function answerPending(state: SessionState, text: string, ctx: Ctx): Turn
   return runAdd(cleared, pending.intent, ctx, undefined, true);
 }
 
+// While "which Ramesh?" is open, a turn that names one of the choices and holds no amount is the answer to it. The
+// model sometimes reports it as a new entry or a correction instead, which would write the money twice.
+export function asAnswer(state: SessionState, intent: Intent, text: string): Intent {
+  const choices = state.pending?.candidates ?? [];
+  if (!choices.length || !["add", "correct", "other"].includes(intent.kind) || extractAmount(text) !== null) return intent;
+  const named = [intent, intent.fix, ...(intent.entries ?? [])].flatMap((x) => [x?.nameKey, x?.name]);
+  const picks = named.flatMap((n) => pickCandidate(choices, n ?? "") ?? []);
+  if (!picks.length || picks.some((p) => p.nameKey !== picks[0].nameKey)) return intent;
+  return { kind: "clarify_answer", name: picks[0].name, nameKey: picks[0].nameKey };
+}
+
 export function applyIntent(state: SessionState, intent: Intent, ctx: Ctx): TurnResult {
   switch (intent.kind) {
     case "add": {

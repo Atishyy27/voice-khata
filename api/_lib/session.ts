@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import WebSocket from "ws";
-import { answerPending, applyIntent, balance, customers, dropEntry } from "./ledger";
+import { answerPending, applyIntent, asAnswer, balance, customers, dropEntry } from "./ledger";
 import { applyKharcha, type KharchaState } from "./kharcha";
 import { extractAmounts } from "./numbers";
 import { parseKharcha, parseUtterance } from "./parse";
@@ -342,7 +342,7 @@ export class Session {
       ? { intent: { kind: "other" } as Intent, model: "pending" }
       : await parseUtterance(text, { customers: customers(this.state.entries), pending: this.state.pending });
     if (turn !== this.turn || this.closed) return;
-    const intent = crossCheck(parsed.intent, text);
+    const intent = asAnswer(this.state, crossCheck(parsed.intent, text), text);
     const parseMs = Date.now() - parseStart;
 
     const before = this.state.entries;
