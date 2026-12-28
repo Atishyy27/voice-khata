@@ -82,12 +82,13 @@ with sync_playwright() as pw:
         m.goto(st); m.wait_for_selector(".khata"); shot(m, "statement-390"); audit(m, "statement 390")
     # The first minute, played for real on a phone and on a laptop.
     for w, h in [s for s in ((390, 844), (1440, 900)) if PART in ("", f"tour{s[0]}")]:
-        f = page(w, h); f.goto(B + "&tour=1"); f.wait_for_selector(".story .crowd"); f.wait_for_timeout(1700); shot(f, f"story1-{w}"); print("tour sound button, direct link:", f.locator(".toursound").inner_text()); f.click(".toursound"); f.wait_for_timeout(600); print("tour sound button after a tap:", f.locator(".toursound").inner_text()); f.click(".story .scene"); f.wait_for_timeout(1300); shot(f, f"story2-{w}"); f.click(".story .scene"); f.wait_for_timeout(1300); shot(f, f"story3-{w}")
+        f = page(w, h); f.goto(B + "&tour=1"); f.wait_for_selector(".story .crowd"); f.wait_for_timeout(1700); shot(f, f"story1-{w}"); print("tour sound button, direct link:", f.locator(".toursound").inner_text()); [f.click(".toursound") for _ in range(1 if "on" in f.locator(".toursound").inner_text() else 2)]; f.wait_for_timeout(600); print("tour sound button after a tap:", f.locator(".toursound").inner_text()); f.click(".story .scene"); f.wait_for_timeout(1300); shot(f, f"story2-{w}"); f.click(".story .scene"); f.wait_for_timeout(1300); shot(f, f"story3-{w}")
         f.click(".story .main"); f.wait_for_selector(".coach"); ready(f); f.wait_for_timeout(900); shot(f, f"coach-{w}"); audit(f, f"coach {w}")
         for n in range(4):
             f.click(".coach .sayline"); f.wait_for_selector(".coach.ok", timeout=25000); f.wait_for_timeout(700); shot(f, f"coach{n + 1}-{w}"); print("tour step", n + 1, "done:", f.locator(".coach h2").inner_text())
             f.wait_for_selector(".coach:not(.ok) .sayline" if n < 3 else ".finish", timeout=30000)
-        f.wait_for_timeout(700); shot(f, f"finish-{w}"); print("tour end:", f.locator(".finish h2").inner_text()); f.click(".finish .main"); f.close()
+        f.wait_for_timeout(700); shot(f, f"finish-{w}"); print("tour end:", f.locator(".finish h2").inner_text()); f.wait_for_timeout(500); f.click(".finish .main"); f.close()
+        missing = [n for n in range(1, 9) if f"en{n}.mp3 200" not in VOICE and f"en{n}.mp3 206" not in VOICE]; errs.extend(f"tour {w}: line {n} never spoke" for n in missing)
     if PART in ("", "wide"):
         d = page(1440, 900)
         d.goto(base + "/"); d.wait_for_selector("#board .w-deck"); d.wait_for_timeout(2600); shot(d, "land-1440"); shot(d, "landfull-1440", full_page=True); audit(d, "land 1440")
