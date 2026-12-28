@@ -25,6 +25,9 @@ India Runs on Voice. The ledger rules and the hold-to-talk turn come from that v
 | Whom to ask today, ranked by amount and age, by screen and by voice | `public/book.mjs` |
 | Promises: "Anil ne kaha shukravar ko dega" keeps him off the list until Friday | `runPromise` in `api/_lib/ledger.ts` |
 | A statement link for the customer, with UPI payment for a real shop | `public/s.html` |
+| "इसके खाते में आटा जोड़ दो": the customer open on the page is who you mean | `forOpen` in `api/_lib/session.ts` |
+| **My money**: household spending on the rules of Paisa, my own money tracker | `public/paisa.mjs` |
+| Several API keys taking turns, a refused one rests for a minute | `api/_lib/keys.ts` |
 | New screens for phone and laptop, demo shop, spreadsheet, backup and restore | `public/` |
 | A payment reminder spoken in the customer's language, 11 languages | `api/_lib/reminder.ts` |
 | A guard so silence can never become an entry | `SILENCE_RMS` in `api/_lib/sarvam.ts` |
@@ -51,6 +54,13 @@ Payments clear the oldest udhaar first, so the age shown is the age of money sti
 promised day has come, or if their udhaar is 15 days old or more. The list is ordered by rupees times days unpaid. Nobody
 comes back to the list within 3 days of being asked. The page and the voice use the same file, `public/book.mjs`, so they
 cannot give different answers.
+
+## My money
+
+The second tab is the shopkeeper's own spending, on the same microphone. "चाय बीस, ऑटो पचास" is two entries, sorted by where
+the money went. Split a ₹1,200 dinner with Rahul and only ₹600 counts as spent, though ₹1,200 left your hand. Rahul's ₹600
+waits under his name until "राहुल ने छह सौ वापस दिए". Friends are never netted against each other. A month-end estimate
+appears only after five days with spending.
 
 ## How it works
 
@@ -92,10 +102,10 @@ Small checks with synthetic speech, on 28 Dec 2026. Not field data: real shops a
 | Silence | no words, no entry |
 | Final words after release | 96 to 110 ms |
 | Sarvam 105B reading a turn | 334 to 580 ms |
-| 17 typed sentences (4 languages), right kind and right promised day | 17 of 17 |
+| 30 typed sentences (4 languages), right meaning | 29 of 30; code now covers the one it missed |
 | The same 4-turn "which Ramesh?" conversation, exact balances | 6 of 6 |
 
-Reproduce with `scripts/sarvam-probe.ts`, `scripts/collect-check.ts` and `scripts/chat-check.mjs`. Unit tests and types run on every push.
+Reproduce with `scripts/sarvam-probe.ts`, `scripts/collect-check.ts` and `scripts/chat-check.mjs`. Unit tests and types run on every push, and a real browser walks the app on five screen sizes (`scripts/walk.py`).
 
 ## Limits
 
