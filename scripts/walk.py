@@ -1,13 +1,21 @@
 # Walks the live app as a visitor would, on five screen sizes, and saves pictures: python scripts/walk.py <url> <folder>
-import sys, time
+import os, sys, time
 from playwright.sync_api import sync_playwright
 base, out = sys.argv[1].split()[0].rstrip("/"), sys.argv[2]
 errs = []
+def local(route):
+    # Page files from this checkout, voice from the deployed server: python scripts/walk.py <url> <folder> public
+    path = route.request.url[len(base):].split("?")[0].split("#")[0].strip("/") or "index"
+    f = os.path.join(sys.argv[3], path if "." in path else path + ".html")
+    if path.startswith("api/") or not os.path.isfile(f): return route.continue_()
+    kind = {"html": "text/html", "css": "text/css", "svg": "image/svg+xml"}.get(f.rsplit(".", 1)[1], "text/javascript")
+    route.fulfill(path=f, content_type=kind + "; charset=utf-8")
 def ready(p): p.wait_for_function("document.getElementById('status').textContent.match(/Ready|तैयार/)", timeout=15000)
 with sync_playwright() as pw:
     b = pw.chromium.launch(headless=True, args=["--password-store=basic", "--mute-audio"])
     def page(w, h, locale="en-IN"):
         c = b.new_context(viewport={"width": w, "height": h}, locale=locale)
+        if len(sys.argv) > 3: c.route(base + "/**", local)
         p = c.new_page()
         p.on("console", lambda m: errs.append(m.text) if m.type == "error" else None)
         p.on("pageerror", lambda e: errs.append("PAGEERR " + str(e)))
@@ -21,7 +29,7 @@ with sync_playwright() as pw:
         print(line, "=>", p.locator(".bubble.bot > div:first-child").last.inner_text()); p.wait_for_timeout(500)
     m = page(390, 844)
     m.goto(base + "/"); m.wait_for_selector("#live li"); m.wait_for_timeout(400); shot(m, "land-390", full_page=True); print("land", wide(m))
-    m.goto(B); m.wait_for_selector(".first"); m.wait_for_timeout(300); shot(m, "home-390"); shot(m, "homefull-390", full_page=True); print("home", wide(m))
+    m.goto(B); m.wait_for_selector(".first"); ready(m); shot(m, "home-390"); shot(m, "homefull-390", full_page=True); print("home", wide(m))
     m.click(".first .main"); m.wait_for_selector("#person .remind"); shot(m, "person-390"); print("person", wide(m))
     ask(m, "इसके खाते में दो सौ का आटा जोड़ दो"); shot(m, "talk-390"); m.click("#hideTalk")
     m.click(".remind .main"); m.wait_for_selector(".remind blockquote", timeout=20000); m.wait_for_timeout(700); shot(m, "remind-390")
