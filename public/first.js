@@ -1,7 +1,7 @@
 // The first minute. A short story that shows the problem, then four real acts on the demo shop: nothing here is staged,
 // each step is done only when the app has really done it. It can be skipped at any point and played again from Settings.
 import { t } from "./i18n.js";
-import { button, buzz, calm, el, box, face, money, roll } from "./kit.js";
+import { button, buzz, calm, el, box, face, pref, roll, setPref } from "./kit.js";
 import { track } from "./track.js";
 
 const KEY = "vk-tour";
@@ -15,7 +15,7 @@ export const tourSeen = () => localStorage.getItem(KEY) === "1";
 const over = () => localStorage.setItem(KEY, "1");
 
 export function createTour({ say, facts, home }) {
-  let step = -1, started = 0, heard = false, waiting = false, card = null, timers = [];
+  let step = -1, started = 0, heard = false, waiting = false, card = null, timers = [], wasDark = false;
   const later = (f, ms) => timers.push(setTimeout(f, ms));
 
   // ---- The story ----
@@ -55,7 +55,9 @@ export function createTour({ say, facts, home }) {
     const end = () => { timers.forEach(clearTimeout); d.close(); d.remove(); over(); };
     d.onclick = (e) => { if (!e.target.closest("button") && at < scenes.length - 1) next(); };
     d.oncancel = () => end();
+    d.tabIndex = -1;
     d.showModal();
+    d.focus(); // not on Skip, which would open with a focus ring
     track("tour", { what: "story" });
     next();
   }
@@ -64,6 +66,7 @@ export function createTour({ say, facts, home }) {
   function begin() {
     home();
     started = Date.now();
+    wasDark = pref("dark");
     go(0);
   }
   function go(n) {
@@ -91,9 +94,9 @@ export function createTour({ say, facts, home }) {
     step = -1;
     const d = el("dialog", "finish"), burst = el("div", "burst");
     for (let i = 0; i < 26; i++) { const p = el("i"); p.style.setProperty("--a", (i / 26) * 360 + "deg"); p.style.setProperty("--d", 90 + (i * 37) % 90 + "px"); burst.append(p); }
-    const close = () => { d.close(); d.remove(); };
+    const close = () => { d.close(); d.remove(); if (pref("dark") !== wasDark) setPref("dark", wasDark); }; // hand the shop back as it was
     d.append(burst, el("h2", "", t("fin", { n: secs })), box("ul", "ticks", ...STEPS.map((s) => el("li", "", t("ok_" + s.id)))), button("main", t("finGo"), close));
-    d.onclose = () => d.remove();
+    d.oncancel = (e) => { e.preventDefault(); close(); };
     document.body.append(d);
     d.showModal();
     buzz();
@@ -116,4 +119,3 @@ export function createTour({ say, facts, home }) {
     },
   };
 }
-void money;
