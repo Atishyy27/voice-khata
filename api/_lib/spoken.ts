@@ -96,8 +96,9 @@ const SHOP_WORDS = /(^|\s)(udhaa?r|jama|khata|khate|उधार|जमा|ख�
 // "Mohan ko 500 udhaar doon?" is a question. Whatever the model makes of it, nothing may be written.
 const GIVE_Q = /(^|\s)(दूँ|दूं|दूॅं|दू|doon|doonn?|dun|dedun|dedu|de du|du)(\s+(kya|ya|क्या|या|ki|कि)(\s.*)?)?$|(should|can|shall) i (give|lend)|(ok|okay|safe) to (give|lend)|(dena chahiye|de sakt[aei]|देना चाहिए|दे सकत[ाेी])/i;
 const REMIND = /(yaad|याद|remind)/i;
-const NEEDS = /(chahiye|chahie|चाहिए|चाहिये|need|zaroorat|zarurat|ज़रूरत|जरूरत)/i;
-const WHOM = /(kis|kin|किस|किन)\s?(se|से|ko|को)|\b(whom?)\b/i;
+const NEEDS = /(chahiye|chahie|चाहिए|चाहिये|need|zaroorat|zarurat|ज़रूरत|जरूरत|కావాలి|ಬೇಕು|வேண்டும்|வேணும்|पाहिजे|हवेत|দরকার|লাগবে|જોઈએ|ਚਾਹੀਦੇ|വേണം|ଦରକାର)/i;
+const WHOM = /(kis|kin|किस|किन)\s?(se|से|ko|को)|\b(whom?)\b|ఎవరి|ಯಾರ|யாரிட|யாரை|कोणा|কার|কাকে|કોની|કોને|ਕਿਸ|ആരോട്|କାହା/i;
+const HELLO = /^(hello|hi|hey|namaste|namaskar|thanks?|thank you|shukriya|dhanyav?ad|हेलो|हैलो|नमस्ते|नमस्कार|धन्यवाद|शुक्रिया|హలో|నమస్తే|నమస్కారం|ధన్యవాదాలు|ಹಲೋ|ನಮಸ್ಕಾರ|ಧನ್ಯವಾದ(ಗಳು)?|ஹலோ|வணக்கம்|நன்றி|নমস্কার|ধন্যবাদ|હેલો|નમસ્તે|આભાર|ਸਤ ਸ੍ਰੀ ਅਕਾਲ|ਧੰਨਵਾਦ|ഹലോ|നമസ്കാരം|നന്ദി|ନମସ୍କାର|ଧନ୍ୟବାଦ)$/iu;
 export const asksToGive = (text: string) => GIVE_Q.test(normKey(text)) && !REMIND.test(text);
 export function asQuestion(entries: Entry[], intent: Intent, text: string, open?: { name: string; nameKey: string }): Intent {
   const said = Math.max(0, ...extractAmounts(text));
@@ -141,6 +142,7 @@ const PREFS: [NonNullable<AppAct["what"]>, RegExp][] = [
 ];
 const STOP = /(^|\s)(off|band|hatao|hata|normal|बंद|हटाओ|हटा)(\s|$)/i;
 export function appWords(text: string): AppAct | null {
+  if (HELLO.test(normKey(text))) return { do: "help" }; // a greeting gets what it can do, not "say again"
   if (normKey(text).split(" ").length > 6 || extractAmounts(text).length) return null;
   const what = PREFS.find(([, re]) => re.test(text))?.[0];
   if (what) return { do: "set", what, on: !STOP.test(text) };

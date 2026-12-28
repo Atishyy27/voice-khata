@@ -163,7 +163,18 @@ export function sayFriends(reply: Extract<KharchaReply, { key: "kh_settled" | "k
 
 export const doneLine = (lang: string) => (LINES[lang] ?? LINES["hi-IN"]).done;
 export const waitedLine = (lang: string, n: number) => (LINES[lang] ?? LINES["hi-IN"]).waited.replace("{n}", String(n));
-export const canLine = (lang: string) =>
-  lang === "en-IN"
-    ? "Tell me who took or paid what. Ask whom to collect from, or say: remind Mohan, show reports, tea twenty, dark mode."
-    : "बताइए किसने क्या लिया या दिया। पूछिए किससे पैसे माँगूँ, या कहिए: मोहन को याद दिलाओ, रिपोर्ट दिखाओ, चाय बीस, डार्क मोड करो।";
+// What it can do, in the shopkeeper's own language. A Telugu visitor who asked was answered in Hindi. Not yet checked by native speakers outside Hindi and English.
+const CAN: Record<string, string> = {
+  "hi-IN": "बताइए किसने क्या लिया या दिया। पूछिए किससे पैसे माँगूँ, या कहिए: मोहन को याद दिलाओ, रिपोर्ट दिखाओ, चाय बीस, डार्क मोड करो।",
+  "en-IN": "Tell me who took or paid what. Ask whom to collect from, or say: remind Mohan, show reports, tea twenty, dark mode.",
+  "te-IN": "ఎవరు ఏం తీసుకున్నారో, ఎంత ఇచ్చారో చెప్పండి. ఎవరిని డబ్బు అడగాలి అని అడగండి. లేదా ఇలా చెప్పండి: మోహన్ కు గుర్తు చేయి, రిపోర్ట్స్ చూపించు, టీ ఇరవై.",
+  "ta-IN": "யார் என்ன வாங்கினார், எவ்வளவு கொடுத்தார் என்று சொல்லுங்கள். யாரிடம் பணம் கேட்பது என்று கேளுங்கள். அல்லது சொல்லுங்கள்: மோகனுக்கு நினைவூட்டு, ரிப்போர்ட் காட்டு, டீ இருபது.",
+  "kn-IN": "ಯಾರು ಏನು ತೆಗೆದುಕೊಂಡರು, ಎಷ್ಟು ಕೊಟ್ಟರು ಎಂದು ಹೇಳಿ. ಯಾರ ಬಳಿ ಹಣ ಕೇಳಬೇಕು ಎಂದು ಕೇಳಿ. ಅಥವಾ ಹೇಳಿ: ಮೋಹನ್‌ಗೆ ನೆನಪಿಸು, ರಿಪೋರ್ಟ್ ತೋರಿಸು, ಚಹಾ ಇಪ್ಪತ್ತು.",
+  "ml-IN": "ആര് എന്ത് വാങ്ങി, എത്ര തന്നു എന്ന് പറയൂ. ആരോട് പണം ചോദിക്കണം എന്ന് ചോദിക്കൂ. അല്ലെങ്കിൽ പറയൂ: മോഹനെ ഓർമ്മിപ്പിക്കൂ, റിപ്പോർട്ട് കാണിക്കൂ, ചായ ഇരുപത്.",
+  "mr-IN": "कोणी काय घेतले किंवा किती दिले ते सांगा. कोणाकडे पैसे मागायचे ते विचारा. किंवा म्हणा: मोहनला आठवण करून दे, रिपोर्ट दाखव, चहा वीस.",
+  "gu-IN": "કોણે શું લીધું કે કેટલા આપ્યા તે કહો. કોની પાસે પૈસા માંગવા તે પૂછો. અથવા કહો: મોહનને યાદ કરાવો, રિપોર્ટ બતાવો, ચા વીસ.",
+  "bn-IN": "কে কী নিল বা কত দিল বলুন। কার কাছে টাকা চাইব জিজ্ঞেস করুন। অথবা বলুন: মোহনকে মনে করাও, রিপোর্ট দেখাও, চা কুড়ি।",
+  "pa-IN": "ਦੱਸੋ ਕਿਸ ਨੇ ਕੀ ਲਿਆ ਜਾਂ ਕਿੰਨੇ ਦਿੱਤੇ। ਪੁੱਛੋ ਕਿਸ ਤੋਂ ਪੈਸੇ ਮੰਗਾਂ। ਜਾਂ ਕਹੋ: ਮੋਹਨ ਨੂੰ ਯਾਦ ਕਰਾਓ, ਰਿਪੋਰਟ ਦਿਖਾਓ, ਚਾਹ ਵੀਹ।",
+  "or-IN": "କିଏ କଣ ନେଲା କିମ୍ବା କେତେ ଦେଲା କୁହନ୍ତୁ। କାହାକୁ ଟଙ୍କା ମାଗିବି ପଚାରନ୍ତୁ। କିମ୍ବା କୁହନ୍ତୁ: ମୋହନଙ୍କୁ ମନେ ପକାଅ, ରିପୋର୍ଟ ଦେଖାଅ, ଚା କୋଡ଼ିଏ।",
+};
+export const canLine = (lang: string) => CAN[lang] ?? CAN["hi-IN"];

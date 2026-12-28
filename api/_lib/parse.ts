@@ -40,7 +40,7 @@ kind:
 - settle: a customer paid EVERYTHING owed and no amount is said: "sab chukta kar diya", "poora hisaab clear", "paid back everything",
   "khata band karo, usne sab de diya", "सगळे पैसे दिले", "ಎಲ್ಲಾ ಹಣ ಕೊಟ್ಟರು", "எல்லா பணமும் கொடுத்தார்". Put the customer in name/nameKey. Never use add with amount 0 for this.
   If he paid HALF of what is owed ("Mohan ne aadha paisa de diya") add "part":0.5.
-- query_shop: how much is owed to the shop in all, no customer named ("mere khate mein kitne rupaye hain", "hello mere balance kitna hai", "mera balance kitna hai", "kul kitna lena hai").
+- query_shop: how much is owed to the shop in all, no customer named ("mere khate mein kitne rupaye hain", "hello mere balance kitna hai", "mera balance kitna hai", "kul kitna lena hai", "మొత్తం ఎంత రావాలి", "மொத்தம் எவ்வளவு வரணும்", "ಒಟ್ಟು ಎಷ್ಟು ಬರಬೇಕು", "एकूण किती यायचे").
 - halve: the entry just written was shared, and half of it is his own ("usme se aadha mera hai", "50-50 split hai", "half was mine"). No amount is said.
 - remind: asks the app to remind a customer to pay ("Mohan ko yaad dilao", "Sita ko message bhejo"). name/nameKey.
 - mine: about HIS OWN or household spending, not a customer: "chai 20 auto 50", "aaj kitna kharcha hua", "Rahul ke saath dinner 1200 aadha mera",
@@ -121,7 +121,7 @@ For correct, fix.item is the item name if one is said, fix.amount the new amount
 
 // The assistant runs the whole app, so both books understand these.
 const APP_LINE = `- app: he tells the app itself to do something. Always {"kind":"app","app":{"do":...}}, for example {"kind":"app","app":{"do":"go","to":"reports"}}:
-  {"do":"go","to":"today"|"customers"|"entries"|"reports"|"money"|"settings"} to open a page ("reports dikhao", "settings kholo", "mera kharcha dikhao" = money);
+  {"do":"go","to":"today"|"customers"|"entries"|"reports"|"money"|"settings"} to open a page ("reports dikhao", "settings kholo", "mera kharcha dikhao" = money; the home or first page = today);
   {"do":"set","what":"dark"|"hide"|"big"|"sound","on":true|false} (hide = hide the amounts; "dark mode karo", "rakam chhupa do", "bade akshar");
   {"do":"scan"} to photograph an old paper khata; {"do":"export"} to download the khata; {"do":"help"} for "tum kya kar sakte ho";
   {"do":"language","lang":"ta-IN"} to speak in another language, as a code like hi-IN, en-IN, ta-IN, kn-IN.`;

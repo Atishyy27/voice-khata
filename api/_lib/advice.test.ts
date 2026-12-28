@@ -72,3 +72,9 @@ it("each thing in a list keeps its own amount", () => {
   const items = [["chai", 20], ["auto", 250], ["sabzi", 250]].map(([item, amount]) => ({ item: String(item), amount: Number(amount), category: "other", dayOffset: 0 }));
   expect(crossCheckKharcha({ kind: "add", items }, text).items?.map((i) => i.amount)).toEqual([20, 50, 250]);
 });
+
+it("what it can do is said in every language, not in Hindi", async () => {
+  const { canLine } = await import("./collect-replies");
+  const all = COLLECT_LANGS.map(canLine);
+  expect(new Set(all).size).toBe(COLLECT_LANGS.length);
+});

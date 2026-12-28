@@ -287,6 +287,7 @@ export class Session {
   private releasedAt = 0;
   private sttLang: string | undefined;
   private holdTimer: NodeJS.Timeout | undefined;
+  private lost = 0; // turns in a row that were not understood
   private closed = false;
   private sheetOn = false;
   private sid = randomUUID().slice(0, 8);
@@ -575,7 +576,10 @@ export class Session {
       this.send({ t: "choices", known: held.candidates.map((c) => c.name), ...(fresh ? { fresh } : {}) });
     }
     if (["again", "help", "unknown"].includes(result.reply.key)) this.send({ t: "hint" });
-    await this.reply(turn, say(result.reply, this.lang), { sttMs, parseMs });
+    // Told "say again" twice in a row, nobody learns anything: the second time it says what it can do.
+    const lost = ["again", "help"].includes(result.reply.key);
+    this.lost = lost ? this.lost + 1 : 0;
+    await this.reply(turn, say(lost && this.lost > 1 ? { key: "can" } : result.reply, this.lang), { sttMs, parseMs });
   }
 
   private async kharchaTurn(turn: number, text: string, sttMs: number, crossed = false): Promise<void> {
