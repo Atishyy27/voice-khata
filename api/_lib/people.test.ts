@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { answerPending, applyIntent, balance, matchCustomers, sound } from "./ledger";
 import { priceInWords, workOut } from "./numbers";
-import { crossCheck, directions, pastWeekday } from "./session";
+import { crossCheck, directions, pastWeekday, plainSense } from "./session";
 import { toIntent, toKharchaIntent } from "./parse";
-import { aboutShop, chosenCustomer, isHalf, isUndo, namesOther, onlySaidNames } from "./spoken";
+import { aboutShop, appWords, chosenCustomer, isHalf, isUndo, leftSomeoneOut, namesOther, onlySaidNames } from "./spoken";
 import type { Entry, SessionState } from "./types";
 
 const c = (name: string): Entry => ({ id: name, name, nameKey: name.toLowerCase(), amount: 100, direction: "credit", date: "2026-12-20", at: "2026-12-20T05:00:00Z" });
@@ -121,6 +121,39 @@ describe("what the counter really says", () => {
     expect(toKharchaIntent({ kind: "app", app: { do: "open", to: "settings" } })).toEqual({ kind: "app", app: { do: "go", to: "settings" } });
     expect(toIntent({ kind: "app", app: { do: "set", what: "dark", on: false } }).app).toEqual({ do: "set", what: "dark", on: false });
     for (const bad of [{ do: "go", to: "https://evil.example" }, { do: "delete" }, { kind: "app" }]) expect(toIntent(bad)).toEqual({ kind: "other" });
+  });
+  // An independent tester's wrong-money cases, 28 Dec 2026.
+  it("never halves someone's entry because another customer paid half", () => {
+    for (const t of ["Mohan ne aadha paisa de diya", "मोहन ने आधा दे दिया", "aadha de diya"]) expect(isHalf(t, book)).toBe(false);
+    const r = applyIntent(start, { kind: "settle", nameKey: "mohan", part: 0.5 }, ctx);
+    expect(balance(r.state.entries, "mohan verma")).toBe(50);
+  });
+  it("moves the last entry to the right person on file", () => {
+    const wrote = add(start, "Sita", 70).state;
+    for (const intent of [{ kind: "correct" as const, of: { nameKey: "mohan" } }, { kind: "correct" as const, fix: { nameKey: "mohan", name: "Mohan" } }]) {
+      const s = applyIntent(wrote, plainSense(intent, "galat, Mohan tha", wrote), ctx).state;
+      expect([balance(s.entries, "sita devi"), balance(s.entries, "mohan verma"), s.entries.length]).toEqual([100, 170, 5]);
+    }
+  });
+  it("does not add udhaar when he only states the balance", () => {
+    const e = (amount: number, direction: "credit" | "payment" = "credit") => ({ kind: "add" as const, entries: [{ name: "Mohan", nameKey: "mohan", amount, direction, dayOffset: 0 }] });
+    expect(plainSense(e(100), "Mohan ka 100 baaki hai, yaad rakhna", start).kind).toBe("query_total");
+    expect(plainSense(e(100), "Mohan ka 100 aur baaki likho", start).kind).toBe("add");
+    expect(plainSense(e(40), "Mohan ka 40 baaki", start).kind).toBe("add");
+    expect(plainSense(e(50, "payment"), "Mohan ko 50 rupaye wapas diye maine", start).entries![0].direction).toBe("credit");
+  });
+  it("reads plain orders to the app without the model", () => {
+    expect(appWords("settings kholo")).toEqual({ do: "go", to: "settings" });
+    expect(appWords("dark mode band karo")).toEqual({ do: "set", what: "dark", on: false });
+    expect(appWords("रकम छिपा दो")).toEqual({ do: "set", what: "hide", on: true });
+    for (const t of ["Mohan ka hisaab dikhao", "Mohan ka 60 udhaar likho", "sab hata do", "report"]) expect(appWords(t)).toBeNull();
+  });
+  it("notices when someone named was left out", () => {
+    const e = (nameKey: string, amount: number) => ({ name: nameKey, nameKey, amount, direction: "credit" as const, dayOffset: 0 });
+    const t = "Mohan 100, Sita 200 aur Ramesh 300 udhaar likh do";
+    expect(leftSomeoneOut(book, { kind: "add", entries: [e("ramesh", 300)] }, t)).toBe(true);
+    expect(leftSomeoneOut(book, { kind: "add", entries: [e("ramesh", 300), e("mohan verma", 100), e("sita", 200)] }, t)).toBe(false);
+    expect(leftSomeoneOut(book, { kind: "add", entries: [e("mohan", 225)] }, "Mohan ko 5 kilo atta 225 ka")).toBe(false);
   });
   it("does not merge two customers by renaming", () => {
     expect(applyIntent(start, { kind: "rename", nameKey: "mohan", to: "Sita Devi" }, ctx).ops).toEqual([]);

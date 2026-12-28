@@ -32,12 +32,14 @@ kind:
 - correct: fixes the entry just spoken. Starts with nahi, nahin, galat, no, not, sorry, or gives only a new value
   ("nahi, 430" -> {"kind":"correct","fix":{"amount":430}}; "nahi, Sita ka" -> fix.name/nameKey).
   When he says whose entry or its old value, put that in "of", and only the new value in fix:
+  If the PERSON was wrong ("galat, Mohan tha", "nahi, Sita ka tha"), the right person goes in fix.name/nameKey and "of" stays out.
   "Mohan ka 200 nahi 20 tha" -> {"kind":"correct","of":{"nameKey":"mohan","amount":200},"fix":{"amount":20}}.
 - remove_last: deletes the entry just spoken, with no new value: hata do, mita do, delete, cancel, remove it,
   "galat hai hata do", ಅಳಿಸಿ, ತೆಗೆದುಬಿಡಿ, நீக்கு, அழி, తీసేయి, తొలగించు. With a new value it is correct instead.
   Whose entry or its amount, if said, goes in "of": "Sunita ki entry delete karo" -> {"kind":"remove_last","of":{"nameKey":"sunita"}}.
 - settle: a customer paid EVERYTHING owed and no amount is said: "sab chukta kar diya", "poora hisaab clear", "paid back everything",
-  "सगळे पैसे दिले", "ಎಲ್ಲಾ ಹಣ ಕೊಟ್ಟರು", "எல்லா பணமும் கொடுத்தார்". Put the customer in name/nameKey. Never use add with amount 0 for this.
+  "khata band karo, usne sab de diya", "सगळे पैसे दिले", "ಎಲ್ಲಾ ಹಣ ಕೊಟ್ಟರು", "எல்லா பணமும் கொடுத்தார்". Put the customer in name/nameKey. Never use add with amount 0 for this.
+  If he paid HALF of what is owed ("Mohan ne aadha paisa de diya") add "part":0.5.
 - query_shop: how much is owed to the shop in all, no customer named ("mere khate mein kitne rupaye hain", "hello mere balance kitna hai", "mera balance kitna hai", "kul kitna lena hai").
 - halve: the entry just written was shared, and half of it is his own ("usme se aadha mera hai", "50-50 split hai", "half was mine"). No amount is said.
 - remind: asks the app to remind a customer to pay ("Mohan ko yaad dilao", "Sita ko message bhejo"). name/nameKey.
@@ -47,6 +49,7 @@ APP_LINE
 - query_history: wants to see or hear what a customer took and paid ("hisaab dikhao", "kab kab kya liya"). name/nameKey.
 - rename: change a customer's name. Old name in name/nameKey, new full name in "to".
 - set_phone: save a customer's phone number. name/nameKey and digits in "phone".
+- To see a list by day or date ("kal kisne paise diye the", "saari entry dikhao"): {"kind":"app","app":{"do":"go","to":"entries"}}.
 - query_total: asks one customer's balance ("Ramesh ka total?", "kitna baaki hai").
 - query_today: asks how much credit went out: today ("aaj kitna udhaar gaya"), or a period with "days": this week 7, this month 30.
 - query_collect: asks whom to collect from ("aaj kis se paise lene hain", "kisko yaad dilana hai", "who owes me the most").
@@ -291,6 +294,7 @@ export function toIntent(raw: any): Intent {
     if (Object.keys(of).length) intent.of = of;
   }
   if (kind === "query_today" && Number(raw.days) > 1) intent.days = Math.min(365, Math.round(Number(raw.days)));
+  if (kind === "settle" && Number(raw.part) > 0 && Number(raw.part) < 1) intent.part = Number(raw.part);
   if (kind === "rename") intent.to = String(raw.to ?? "").trim().slice(0, 60);
   if (kind === "set_phone") intent.phone = String(raw.phone ?? "").replace(/\D/g, "").slice(0, 13);
   if (kind === "correct") {

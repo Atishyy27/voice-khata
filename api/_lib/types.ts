@@ -86,6 +86,7 @@ export interface Intent {
   nameKey?: string;
   due?: { inDays?: number; weekday?: string; dayOfMonth?: number; months?: number }; // promise: the day the customer said
   of?: { name?: string; nameKey?: string; amount?: number }; // correct, remove: which entry, when he says
+  part?: number; // settle: 0.5 when half was paid
   days?: number; // query_today over the last few days
   to?: string; // rename
   phone?: string;

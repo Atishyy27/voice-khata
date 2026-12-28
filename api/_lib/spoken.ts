@@ -1,6 +1,6 @@
 import { matchCustomers, normKey } from "./ledger";
 import { extractAmounts } from "./numbers";
-import type { Entry, Intent, ParsedEntry, SessionState } from "./types";
+import type { AppAct, Entry, Intent, ParsedEntry, SessionState } from "./types";
 
 // Consonant skeletons, so "शर्मा", "ಶರ್ಮಾ" and "sharma" compare as the same sound. Vowels and aspiration are dropped:
 // this only has to tell whether a word was said at all.
@@ -49,7 +49,7 @@ export function heardAny(nameKey: string, text: string): boolean {
 export function onlySaidNames(entries: Entry[], intent: Intent, text: string, openKey = ""): Intent {
   const fix = <T extends { name?: string; nameKey?: string }>(x: T): T => {
     if (!x.nameKey) {
-      const said = intent.kind === "add" && !(x.name ?? "") && intent.entries?.length === 1 ? plainlySaid(entries, text) : "";
+      const said = intent.kind === "add" && !(x.name ?? "") && intent.entries?.every((e) => !e.nameKey) ? plainlySaid(entries, text) : "";
       return said ? { ...x, name: said, nameKey: said } : x;
     }
     if (intent.kind === "add" && x.nameKey !== openKey && (!heardAny(x.nameKey, text) || (POINTING.test(normKey(x.nameKey)) && !matchCustomers(entries, x.nameKey).length))) {
@@ -85,7 +85,8 @@ export const isUndo = (text: string) => UNDO.test(normKey(text));
 
 // "adha mera hai", "50-50 split": half of the entry just written was his own.
 const HALF = /(^|\s)(aa?dha|half|50 ?50|fifty fifty|split|आधा|आधे)(\s|$)/;
-export const isHalf = (text: string) => HALF.test(normKey(text)) && !extractAmounts(text.replace(/50\s*[-/ ]\s*50/g, "")).length;
+const GAVE = /(^|\s)(diya|diye|di|dega|paid|gave|jama|chuk\S*|दिया|दिए|दी|देगा|जमा|चुका\S*)(\s|$)/;
+export const isHalf = (text: string, entries: Entry[] = []) => HALF.test(normKey(text)) && !GAVE.test(normKey(text)) && !plainlySaid(entries, text) && !extractAmounts(text.replace(/50\s*[-/ ]\s*50/g, "")).length;
 
 // The model sometimes leaves out a name that was plainly said: "Sunita ne", "रमेश को". Only a first name followed by
 // such a word counts, so "Ramesh Gupta ko" is not taken for Ramesh.
@@ -108,6 +109,32 @@ function plainlySaid(entries: Entry[], text: string): string {
   }
   return hits.size === 1 ? [...hits][0] : "";
 }
+
+// Plain orders to the app, read without the model: "settings kholo", "dark mode band karo".
+const OPEN = /(khol|open|dikha|show|jao|go to|le chalo|खोल|दिखा|जाओ|चलो)/i;
+const PAGES: [NonNullable<AppAct["to"]>, RegExp][] = [
+  ["settings", /setting|सेटिंग/i], ["reports", /report|रिपोर्ट/i], ["entries", /(all|sari|saari|सारी|सब) entr|(सारी|सब) एंट्री/i], ["customers", /customers|grahak|ग्राहक/i],
+  ["money", /my money|mera (paisa|kharcha)|मेरा (पैसा|खर्चा|ख़र्चा)/i], ["today", /(aaj|today|home) ?(ka |wala )?page|होम/i],
+];
+const PREFS: [NonNullable<AppAct["what"]>, RegExp][] = [
+  ["dark", /dark ?mode|डार्क/i], ["hide", /(rakam|amounts?|paise|रकम|पैसे) ?(ko )?(chh?upa|hide|छिपा|छुपा)|hide (the )?amounts?/i], ["big", /bad[ea] aks[h]?ar|big text|bigger text|बड़े अक्षर/i], ["sound", /sounds? (on|off|band|chalu)/i],
+];
+const STOP = /(^|\s)(off|band|hatao|hata|normal|बंद|हटाओ|हटा)(\s|$)/i;
+export function appWords(text: string): AppAct | null {
+  if (normKey(text).split(" ").length > 6 || extractAmounts(text).length) return null;
+  const what = PREFS.find(([, re]) => re.test(text))?.[0];
+  if (what) return { do: "set", what, on: !STOP.test(text) };
+  const to = OPEN.test(text) ? PAGES.find(([, re]) => re.test(text))?.[0] : undefined;
+  return to ? { do: "go", to } : null;
+}
+
+// How many customers on file are named in the sentence. If the model wrote fewer, it dropped someone.
+export function peopleNamed(entries: Entry[], text: string): number {
+  const words = new Set(normKey(text).split(" ").map(skeleton));
+  return new Set(entries.map((e) => e.nameKey.split(" ")[0]).filter((f) => skeleton(f).length >= 2 && words.has(skeleton(f)))).size;
+}
+export const leftSomeoneOut = (entries: Entry[], intent: Intent, text: string) =>
+  intent.kind === "add" && extractAmounts(text).length > 1 && new Set((intent.entries ?? []).map((e) => normKey(e.nameKey).split(" ")[0])).size < peopleNamed(entries, text);
 
 // While "how much?" waits for one customer, a sentence naming another is a new matter: its number is not the answer.
 export function namesOther(state: SessionState, text: string): boolean {

@@ -29,6 +29,10 @@ const S = [
   ["hi", "khata", [["Ramesh Gupta ka 500 udhaar", /नया ग्राहक/], ["nahi", /कुछ नहीं/], ["Rita ka 120 udhaar likho", /नया ग्राहक/], ["Sita Devi", [cr("sita devi", 120)]]]],
   // A real first try by the owner, 28 Dec 2026.
   ["hi", "khata", [["hello mere balance kitna hai", /₹3,650/], ["meree khate me kitne rs hai", /₹3,650/], ["ojasv ka 400 udhar", /ojasv/i], ["हाँ", [cr("ojasv", 400)]], ["usme se wait adha to mera hi hai", ["~ ojasv 200"]]]],
+  // Wrong money found by a second tester with new sentences: 6 of 60 on 28 Dec 2026.
+  ["hi", "khata", [["Raju ko 100 likho", [cr("raju", 100)]], ["Mohan ne aadha paisa de diya", [pay("mohan verma", 100)]], ["Raju ko 40 udhaar", [cr("raju", 40)]], ["galat, Sunita tha", ["= sunita"]]]],
+  ["hi", "khata", [["Sunita ka 150 baaki hai, yaad rakhna", /₹150/], ["Lakshmi ko 50 rupaye wapas diye maine", [cr("lakshmi", 50)]], ["Raju ko 70 udhaar", [cr("raju", 70)]], ["usne 20 diye abhi", [pay("raju", 20)]]]],
+  ["hi", "kharcha", [["parking 20", ["$ 20"]], ["parking 30 thi", ["~ parking 30"]], ["settings kholo", ["> go settings"]]]],
   // The assistant runs the app itself, and finds the right book from any page. "> x" is an act on the app.
   ["hi", "khata", [["reports dikhao", ["> go reports"]], ["dark mode kar do", ["> set dark true"]], ["rakam chhupa do", ["> set hide true"]], ["Mohan ko yaad dilao", ["> remind mohan verma"]]]],
   ["hi", "khata", [["chai 20 auto 50", ["> go money", "$ 20", "$ 50"]], ["Mohan ka 60 udhaar likho", ["> go today", cr("mohan verma", 60)]]]],

@@ -231,7 +231,7 @@ function target(state: SessionState, of: Intent["of"]): Entry | undefined {
     .sort((a, b) => (a.date + a.at < b.date + b.at ? 1 : -1))[0];
 }
 
-function runCorrect(state: SessionState, intent: Intent, ctx: Ctx): TurnResult {
+function runCorrect(state: SessionState, intent: Intent, ctx: Ctx, forced?: Customer): TurnResult {
   // Something not yet written is being asked about, so "nahi, sau" changes that, never an older entry.
   const held = state.pending?.intent;
   if (held?.kind === "add" && held.entries?.length === 1 && !intent.of?.nameKey) {
@@ -247,9 +247,12 @@ function runCorrect(state: SessionState, intent: Intent, ctx: Ctx): TurnResult {
   if (fix.amount !== undefined) patch.amount = fix.amount;
   if (fix.direction !== undefined) patch.direction = fix.direction;
   if (fix.name || fix.nameKey) {
+    // "galat, Ghanshyam tha": the entry moves to the Ghanshyam who is on file, not to a new customer spelled the same.
     const name = fix.name || fix.nameKey!;
-    patch.name = name;
-    patch.nameKey = normKey(fix.nameKey || name);
+    const r = resolve(state.entries, fix.nameKey || name, forced);
+    if (r.kind === "many") return ask(state, { ...intent, of: { nameKey: target_.nameKey, amount: target_.amount } }, r.cs);
+    patch.name = r.kind === "one" ? r.c.name : name;
+    patch.nameKey = r.kind === "one" ? r.c.nameKey : normKey(fix.nameKey || name);
   }
   const updated: Entry = { ...target_, ...patch };
   const entries = state.entries.map((e) => (e.id === id ? updated : e));
@@ -313,7 +316,7 @@ function runCustomer(state: SessionState, intent: Intent, ctx: Ctx, forced?: Cus
   const due = balance(state.entries, nameKey);
   if (intent.kind === "settle") {
     if (due <= 0) return { ops: [], reply: { key: "total", name, balance: due }, state: cleared };
-    return runAdd(cleared, { kind: "add", entries: [{ name, nameKey, amount: due, direction: "payment", dayOffset: 0 }] }, ctx, r.c);
+    return runAdd(cleared, { kind: "add", entries: [{ name, nameKey, amount: Math.max(1, Math.round(due * (intent.part ?? 1))), direction: "payment", dayOffset: 0 }] }, ctx, r.c);
   }
   if (intent.kind === "remind") {
     if (due <= 0) return { ops: [], reply: { key: "total", name, balance: due }, state: cleared };
@@ -455,7 +458,7 @@ export function applyIntent(state: SessionState, intent: Intent, ctx: Ctx): Turn
     case "correct":
       return runCorrect(state, intent, ctx);
     case "halve": {
-      const last = target(state, intent.of);
+      const last = state.lastIds.length ? target(state, undefined) : undefined; // only what was just written, never an old entry
       if (!last || last.amount < 2) return { ops: [], reply: { key: "nothing_to_fix" }, state: withState(state, {}) };
       return runCorrect(withState(state, { pending: undefined }), { kind: "correct", of: { nameKey: last.nameKey, amount: last.amount }, fix: { amount: Math.round(last.amount / 2) } }, ctx);
     }
@@ -512,6 +515,7 @@ export function applyIntent(state: SessionState, intent: Intent, ctx: Ctx): Turn
       }
       if (p.kind === "add") return runAdd(cleared, p, ctx, pick);
       if (p.kind === "query_total") return runTotal(cleared, p, pick);
+      if (p.kind === "correct") return runCorrect(cleared, p, ctx, pick);
       if (p.kind === "promise") return runPromise(cleared, p, ctx, pick);
       if (["settle", "query_history", "rename", "set_phone", "remind"].includes(p.kind)) return runCustomer(cleared, p, ctx, pick);
       return help(cleared);

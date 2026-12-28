@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import WebSocket from "ws";
-import { answerPending, applyIntent, asAnswer, balance, customers, dropEntry, normKey } from "./ledger";
+import { answerPending, applyIntent, asAnswer, balance, customers, dropEntry, matchCustomers, normKey } from "./ledger";
 import { keysOf } from "./keys";
 import { applyKharcha, type KharchaState } from "./kharcha";
 import { extractAmounts, priceInWords, workOut } from "./numbers";
@@ -10,7 +10,7 @@ import { reminder } from "./reminder";
 import { greeting, say } from "./replies";
 import { appendToSheet, rowsFor, sheetUrl } from "./sheet";
 import { friends } from "./paisa";
-import { aboutShop, chosenCustomer, isUndo, heardAny, isHalf, namesOther, onlySaidNames } from "./spoken";
+import { aboutShop, chosenCustomer, isUndo, appWords, heardAny, isHalf, leftSomeoneOut, namesOther, onlySaidNames, skeleton } from "./spoken";
 import { track } from "./telemetry";
 import { Ears, Mouth, voiceReady } from "./voice";
 import type { MetaMap } from "./book";
@@ -88,8 +88,9 @@ export function amountsMakeSense(intent: Intent, text: string): Intent {
 
 // "आटा 340 जोड़ दो" while Mohan's khata is open names nobody, so it is Mohan's.
 // "इसने" is a word for that customer, never a name, even when the model writes it down as one.
-const THIS_ONE = new Set(("ye yeh wo woh isne usne iska uska iske uske isko usko ise use inka unka inke unke inko unko inhone unhone this him her they " +
+const THIS_ONE = new Set(("she he it ye yeh wo woh isne usne iska uska iske uske isko usko ise use inka unka inke unke inko unko inhone unhone this him her they " +
   "ये यह वो वह इसने उसने इसका उसका इसके उसके इसको उसको इसे उसे इनका उनका इनके उनके इनको उनको इन्होंने उन्होंने").split(" "));
+const HIS = new Set("usne isne uska iska uske iske uski iski usko isko उसने इसने उसका इसका उसके इसके उसको इसको".split(" "));
 const noName = (x: { name?: string; nameKey?: string }) => [x.nameKey, x.name].every((n) => !normKey(n ?? "") || THIS_ONE.has(normKey(n ?? "")));
 
 export function forOpen(intent: Intent, open?: { name: string; nameKey: string }): Intent {
@@ -139,6 +140,31 @@ export function directions(intent: Intent, text: string): Intent {
       return paid === took ? e : { ...e, direction: paid ? "payment" : "credit" };
     }),
   };
+}
+
+// What the sentence plainly means wins over how the model filed it, wherever money would land on the wrong person.
+export function plainSense(intent: Intent, text: string, state: SessionState): Intent {
+  const last = state.entries.find((e) => e.id === state.lastIds[state.lastIds.length - 1]);
+  // "galat, Ghanshyam tha": no amount said and a person who is not on the last entry, so the last entry was theirs.
+  if (intent.kind === "correct" && last && !extractAmounts(text).length) {
+    const who = intent.fix?.nameKey ? intent.fix : intent.of?.nameKey ? intent.of : undefined;
+    if (who?.nameKey && !matchCustomers(state.entries, who.nameKey).some((c) => c.nameKey === last.nameKey)) {
+      return { kind: "correct", fix: { name: who.name || who.nameKey, nameKey: who.nameKey, ...(intent.fix?.direction ? { direction: intent.fix.direction } : {}) } };
+    }
+  }
+  if (intent.kind !== "add" || !intent.entries?.length) return intent;
+  // "Kavita ko 50 wapas diye maine": the shop gave the money.
+  if (/(^|\s)(maine|humne|मैंने|हमने)(\s|$)/i.test(text) && /(^|\s)(ko|को)(\s|$)/i.test(text) && extractAmounts(text).length === 1) {
+    return { ...intent, entries: intent.entries.map((e) => ({ ...e, direction: "credit" as const })) };
+  }
+  if (intent.entries.length !== 1) return intent;
+  const e = intent.entries[0];
+  // "Shyam ka 130 baaki hai", when 130 is what he owes already, is a statement and not a new udhaar.
+  if (e.direction === "credit" && /baa?ki|balance|due|बाकी/i.test(text) && !/likh|aur |naya|new|लिख|और |नया/i.test(text)) {
+    const c = matchCustomers(state.entries, e.nameKey);
+    if (c.length === 1 && balance(state.entries, c[0].nameKey) === e.amount) return { kind: "query_total", name: c[0].name, nameKey: c[0].nameKey };
+  }
+  return intent;
 }
 
 // Same rule for household spending: one amount in the transcript wins over a different amount on one item or a correction.
@@ -477,20 +503,27 @@ export class Session {
     const direct: TurnResult | null = said.some((a) => oddAmount(a, text))
       ? { ops: [], reply: { key: "ask_amount" }, state: this.state }
       : answerPending(this.state, text, lctx);
-    const chosen: Intent | null = direct ? null : isUndo(text) ? { kind: "remove_last" } : isHalf(text) && this.state.lastIds.length ? { kind: "halve" } : chosenCustomer(this.state, text);
+    const chosen: Intent | null = direct ? null : isUndo(text) ? { kind: "remove_last" } : isHalf(text, this.state.entries) && this.state.lastIds.length ? { kind: "halve" } : appWords(text) ? { kind: "app", app: appWords(text)! } : chosenCustomer(this.state, text);
     const parsed = direct || chosen
       ? { intent: chosen ?? ({ kind: "other" } as Intent), model: "pending" }
       : await parseUtterance(text, { customers: customers(this.state.entries), pending: this.state.pending, open: customers(this.state.entries).find((c) => c.nameKey === this.openKey) });
     if (turn !== this.turn || this.closed) return;
+    if (leftSomeoneOut(this.state.entries, parsed.intent, text)) {
+      const second = await parseUtterance(text, { customers: customers(this.state.entries), pending: this.state.pending });
+      if (turn !== this.turn || this.closed) return;
+      // Still short: better to ask again than to write part of what he said.
+      parsed.intent = leftSomeoneOut(this.state.entries, second.intent, text) ? { kind: "other" } : second.intent;
+    }
     // Said on the shop's page but about his own spending: go there and do it, rather than ask him to change tabs.
     if (parsed.intent.kind === "mine" && !crossed) {
       this.mode = "kharcha";
       this.send({ t: "app", do: "go", to: "money" });
       return this.kharchaTurn(turn, text, sttMs, true);
     }
-    const heard = amountsMakeSense(crossCheck(directions(forOpen(parsed.intent, customers(this.state.entries).find((c) => c.nameKey === this.openKey)), text), text), text);
+    const meant = plainSense(crossCheck(directions(forOpen(parsed.intent, customers(this.state.entries).find((c) => c.nameKey === this.openKey) ?? this.lastCustomer(parsed.intent, text)), text), text), text, this.state);
+    const heard = amountsMakeSense(meant, text);
     const answer = asAnswer(this.state, heard, text);
-    const intent = answer === heard ? onlySaidNames(this.state.entries, heard, text, this.openKey) : answer;
+    const intent = answer === heard ? onlySaidNames(this.state.entries, heard, text, this.lastCustomer(parsed.intent, text)?.nameKey ?? this.openKey) : answer;
     const parseMs = Date.now() - parseStart;
 
     const before = this.state.entries;
@@ -525,12 +558,18 @@ export class Session {
 
   private async kharchaTurn(turn: number, text: string, sttMs: number, crossed = false): Promise<void> {
     const parseStart = Date.now();
-    const parsed = !crossed && aboutShop(this.state.entries, text, friends(this.kState.expenses).map((f) => f.name)) ? { intent: { kind: "shop" } as KharchaIntent, model: "words" } : isUndo(text) ? { intent: { kind: "remove" } as KharchaIntent, model: "undo" } : await parseKharcha(text);
+    const parsed = !crossed && aboutShop(this.state.entries, text, friends(this.kState.expenses).map((f) => f.name)) ? { intent: { kind: "shop" } as KharchaIntent, model: "words" } : appWords(text) ? { intent: { kind: "app", app: appWords(text)! } as KharchaIntent, model: "words" } : isUndo(text) ? { intent: { kind: "remove" } as KharchaIntent, model: "undo" } : await parseKharcha(text);
     if (turn !== this.turn || this.closed) return;
     if (parsed.intent.kind === "shop" && !crossed) {
       this.mode = "khata";
       this.send({ t: "app", do: "go", to: "today" });
       return this.runTurn(turn, text, sttMs, undefined, true);
+    }
+    // "parking 30 thi" right after "parking 20" corrects it.
+    const lastOne = this.kState.expenses.find((e) => e.id === this.kState.lastIds[this.kState.lastIds.length - 1]);
+    const again = parsed.intent.kind === "add" && parsed.intent.items?.length === 1 ? parsed.intent.items[0] : undefined;
+    if (again && lastOne && /(^|\s)(th[aie]|था|थी|थे)(\s|$)/i.test(text) && skeleton(again.item) === skeleton(lastOne.item) && !/(ek|aur|another|एक|और)\s/i.test(text)) {
+      parsed.intent = { kind: "correct", of: lastOne.item, fix: { amount: again.amount } };
     }
     if (parsed.intent.app) {
       this.send({ t: "app", ...parsed.intent.app });
@@ -555,6 +594,15 @@ export class Session {
     const disclose = !this.greeted;
     const done = await this.speak(turn, disclose ? `${disclosure(this.lang)} ${text}` : text, timing);
     if (done && disclose) this.greeted = true;
+  }
+
+  // "Usne 100 diye" right after an entry means that entry's customer. An empty name does not: that is asked about.
+  private lastCustomer(intent: Intent, text: string) {
+    const pointed = normKey(text).split(" ").some((w) => HIS.has(w));
+    const says = (pointed && (intent.entries ?? [intent]).some((x) => !normKey(x.nameKey || x.name || ""))) || [...(intent.entries ?? []), intent].some((x) => THIS_ONE.has(normKey(x.nameKey || x.name || "")));
+    const id = this.state.lastIds[this.state.lastIds.length - 1];
+    const last = says ? this.state.entries.find((e) => e.id === id) : undefined;
+    return last && { name: last.name, nameKey: last.nameKey };
   }
 
   private ledgerCtx() {
