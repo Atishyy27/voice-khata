@@ -1,15 +1,17 @@
 # Walks the live app as a visitor would, on five screen sizes, and saves pictures: python scripts/walk.py <url> <folder>
-import os, sys, time
+import json, os, sys, time
 from playwright.sync_api import sync_playwright
 base, out = sys.argv[1].split()[0].rstrip("/"), sys.argv[2]
 errs = []
+# The security headers Vercel will send, so a policy that breaks the page fails here first.
+HEADERS = {h["key"].lower(): h["value"] for h in json.load(open("vercel.json"))["headers"][0]["headers"]}
 def local(route):
     # Page files from this checkout, voice from the deployed server: python scripts/walk.py <url> <folder> public
     path = route.request.url[len(base):].split("?")[0].split("#")[0].strip("/") or "index"
     f = os.path.join(sys.argv[3], path if "." in path else path + ".html")
     if path.startswith("api/") or not os.path.isfile(f): return route.continue_()
     kind = {"html": "text/html", "css": "text/css", "svg": "image/svg+xml"}.get(f.rsplit(".", 1)[1], "text/javascript")
-    route.fulfill(path=f, content_type=kind + "; charset=utf-8")
+    route.fulfill(path=f, headers={**HEADERS, "content-type": kind + "; charset=utf-8"})
 def ready(p): p.wait_for_function("document.getElementById('status').textContent.match(/Ready|तैयार/)", timeout=15000)
 with sync_playwright() as pw:
     b = pw.chromium.launch(headless=True, args=["--password-store=basic", "--mute-audio", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"])

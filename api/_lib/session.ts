@@ -13,7 +13,7 @@ import { chosenCustomer, onlySaidNames } from "./spoken";
 import { track } from "./telemetry";
 import { Ears, Mouth, voiceReady } from "./voice";
 import type { MetaMap } from "./book";
-import type { Entry, Expense, Intent, KharchaIntent, Op, SessionState } from "./types";
+import type { Entry, Expense, Intent, KharchaIntent, Op, SessionState, TurnResult } from "./types";
 
 const FRAME_BYTES = 1024;
 const MAX_HOLD_MS = 20_000;
@@ -56,10 +56,13 @@ export function crossCheck(intent: Intent, text: string): Intent {
 
 // A minus sign, paise or a sum past one crore is a slip of speech or typing. The ledger asks "how much?" instead of guessing.
 const MOST = 10_000_000;
+export function oddAmount(a: number, text: string): boolean {
+  if (a > MOST || new RegExp(`(^|[^\\d.])[-−]${a}(?!\\d)`).test(text)) return true;
+  return (text.match(/\d+\.\d+/g) ?? []).some((n) => !Number.isInteger(Number(n)) && Math.round(Number(n)) === a);
+}
 export function amountsMakeSense(intent: Intent, text: string): Intent {
-  const odd = (a: number) => a > MOST || new RegExp(`(^|[^\\d.])[-−]${a}(?!\\d)`).test(text) || ((text.match(/\d+\.\d+/g) ?? []) as string[]).some((n) => !Number.isInteger(Number(n)) && Math.round(Number(n)) === a);
-  if (intent.kind === "add") return { ...intent, entries: intent.entries?.map((e) => (odd(e.amount) ? { ...e, amount: 0 } : e)) };
-  if (intent.kind === "correct" && intent.fix?.amount && odd(intent.fix.amount)) return { kind: "other" };
+  if (intent.kind === "add") return { ...intent, entries: intent.entries?.map((e) => (oddAmount(e.amount, text) ? { ...e, amount: 0 } : e)) };
+  if (intent.kind === "correct" && intent.fix?.amount && oddAmount(intent.fix.amount, text)) return { kind: "other" };
   return intent;
 }
 
@@ -400,7 +403,10 @@ export class Session {
     const parseStart = Date.now();
     const lctx = this.ledgerCtx();
     // A short yes or no to a held question needs no model call.
-    const direct = answerPending(this.state, text, lctx);
+    const said = this.state.pending?.ask === "amount" ? extractAmounts(text) : [];
+    const direct: TurnResult | null = said.some((a) => oddAmount(a, text))
+      ? { ops: [], reply: { key: "ask_amount" }, state: this.state }
+      : answerPending(this.state, text, lctx);
     const chosen = direct ? null : chosenCustomer(this.state, text);
     const parsed = direct || chosen
       ? { intent: chosen ?? ({ kind: "other" } as Intent), model: "pending" }

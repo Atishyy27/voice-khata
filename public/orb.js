@@ -18,7 +18,7 @@ vec3 col=mix(a,b,smoothstep(.28,.72,v));col=mix(col,c,smoothstep(.52,.86,w+l*.22
 float light=max(0.,dot(q,normalize(vec3(-.45,.65,.62))));
 col*=.62+.55*light;col+=pow(1.-z,2.6)*vec3(.55,.66,1.)*.75;
 col+=pow(light,42.)*.85;col+=smoothstep(.5,1.,1.-length(q.xy-vec2(-.32,.42))*1.7)*.16;
-float glow=(1.-m)*exp(-(d-edge)*7.)*(.16+l*.5);
+float glow=(1.-m)*exp(-(d-edge)*7.)*(.16+l*.5)*(1.-smoothstep(.84,1.,d));
 gl_FragColor=vec4(col*m+b*glow,m+glow);}`;
 const LOOK = {
   idle: [[0.13, 0.13, 0.57], [0.42, 0.53, 0.89], [0.96, 0.6, 0.44], 0.55],

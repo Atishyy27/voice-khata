@@ -51,8 +51,11 @@ const jobs = [
     return { ok: r.ops.length === 1 && r.ops[0].entry.amount === 70 && r.ops[0].entry.direction === "credit", note: r.reply };
   }],
   ["zero, negative and absurd amounts", async () => {
-    const s = await open(); const notes = []; let ok = true;
-    for (const t of ["मोहन का 0 उधार", "मोहन का -500 उधार", "मोहन का 99999999999999 उधार", "मोहन का 12.75 उधार"]) { const r = await say(s, t); const a = r.ops[0]?.entry?.amount; notes.push(`${t} -> ${a ?? "nothing"}`); if (a !== undefined && !(Number.isInteger(a) && a > 0 && a <= 1e7)) ok = false; }
+    const notes = []; let ok = true;
+    // Each in a fresh session and again as the answer to "how much?": nothing may be written either way.
+    const s = await open();
+    for (const t of ["मोहन का 0 उधार", "मोहन का -500 उधार", "-500", "मोहन का 99999999999999 उधार", "99999999999999", "मोहन का 12.75 उधार", "12.75"]) { const r = await say(s, t); const a = r.ops[0]?.entry?.amount; notes.push(`${t} -> ${a ?? "asks again"}`); if (a !== undefined) ok = false; }
+    const last = await say(s, "500"); if (last.ops[0]?.entry?.amount !== 500) { ok = false; notes.push("a plain 500 was not written"); }
     s.ws.close(); return { ok, note: notes.join(" | ") };
   }],
   ["typed text is capped", async () => { const s = await open(); const r = await say(s, "मोहन का 50 उधार " + "क".repeat(50000)); s.ws.close(); return { ok: r.ops.length <= 1, note: r.reply }; }],
