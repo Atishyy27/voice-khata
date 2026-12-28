@@ -103,7 +103,7 @@ with sync_playwright() as pw:
     # One tap, a real recorded voice in the microphone, and nothing else: it must stop by itself and write the entry.
     if PART in ("", "voice"):
         b.close()
-        b = pw.chromium.launch(headless=True, args=["--password-store=basic", "--mute-audio", "--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", "--use-file-for-fake-audio-capture=" + os.path.abspath("scripts/mohan-340.wav"), "--use-angle=swiftshader", "--enable-unsafe-swiftshader"])
+        b = pw.chromium.launch(headless=True, args=["--password-store=basic", "--disable-audio-output", "--autoplay-policy=no-user-gesture-required", "--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", "--use-file-for-fake-audio-capture=" + os.path.abspath("scripts/mohan-340.wav"), "--use-angle=swiftshader", "--enable-unsafe-swiftshader"])
         for how in ("tap", "hold", "silent"):
             v = page(390, 844); v.goto(B); v.wait_for_selector("#today .w-deck"); ready(v); v.wait_for_timeout(500)
             if how == "silent": v.evaluate("navigator.mediaDevices.getUserMedia = async () => new AudioContext().createMediaStreamDestination().stream")
@@ -111,7 +111,9 @@ with sync_playwright() as pw:
             print("voice", how, "status:", v.locator("#status").text_content())
             if how == "silent": v.wait_for_timeout(7500); print("voice silent ends:", v.locator("#status").text_content(), "| turns", v.locator(".turn").count()); errs.extend([] if v.locator(".turn").count() == 0 else ["silence left a turn"])
             else:
-                until(v, "() => { const r = document.querySelector('.turn .bubble.bot > div:first-child'); return r && r.textContent.length > 3 }", ms=25000); said = v.locator(".bubble.bot > div:first-child").first.inner_text(); print("voice", how, "=>", v.locator(".turn").first.inner_text().replace("\n", " / ")[:160])
+                try: until(v, "() => { const r = document.querySelector('.turn .bubble.bot > div:first-child'); return r && r.textContent.length > 3 }", ms=20000)
+                except TimeoutError: errs.append(f"voice {how}: no answer, status " + v.locator("#status").text_content() + ", console " + str(errs[-3:]) + ", audio " + str(v.evaluate("async () => { const c = new AudioContext(); const r = await Promise.race([c.resume().then(() => 'runs'), new Promise(k => setTimeout(() => k('stuck'), 2000))]); let m; try { m = (await navigator.mediaDevices.getUserMedia({audio: true})).getAudioTracks()[0].label } catch (e) { m = e.name } return [r, c.state, m] }"))); v.close(); continue
+                said = v.locator(".bubble.bot > div:first-child").first.inner_text(); print("voice", how, "=>", v.locator(".turn").first.inner_text().replace("\n", " / ")[:160])
                 if "340" not in said: errs.append(f"voice {how}: {said}")
             v.close()
     from collections import Counter
