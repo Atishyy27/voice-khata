@@ -321,3 +321,6 @@ main:not([hidden]) { display: grid; grid-template-columns: repeat(6, minmax(0, 1
 table.khata.models td { text-align: left; font-weight: 400; } table.khata.models td:first-child { width: 7.5em; white-space: nowrap; font-weight: 600; }
 .judges p a { color: #3c43b8; }
 .w-say .hello { margin: 0; font-size: 1.0625rem; font-weight: 500; }
+.ask11 { display: grid; gap: 10px; margin-top: 8px; } .ask11 p { color: var(--muted); font-size: 0.9375rem; } .ask11 .lgrid { display: flex; flex-wrap: wrap; gap: 8px; } .ask11 .lgrid button { min-height: 44px; padding: 0 16px; border: 0; border-radius: 99px; background: rgb(255 255 255 / 0.75); color: var(--ink, #17182b); font-size: 0.9375rem; transition: transform 160ms var(--spring), background 160ms; } .ask11 .lgrid button:active { transform: scale(0.96); } .ask11 .lgrid [aria-pressed=true] { background: #26289b; color: #fff; }
+.show .cycle .ask { display: block; max-width: 25em; margin-inline: auto; font-size: 1.0625rem; line-height: 1.5; }
+@media (max-width: 939px) { .ask11 .lgrid { flex-wrap: nowrap; overflow-x: auto; margin-inline: -16px; padding: 2px 16px; scrollbar-width: none; } .ask11 .lgrid button { flex: none; } }

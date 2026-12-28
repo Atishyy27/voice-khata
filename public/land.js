@@ -23,7 +23,28 @@ const SAID = [
   ["ta", "“மீனா நூற்றைம்பது கடன்”", "Meena Kumari", 150, "credit"], ["en", "“Lakshmi paid five hundred”", "Lakshmi Reddy", 500, "payment"], ["hi", "“फ़रीदा का दो सौ दस उधार”", "Farida Khan", 210, "credit"],
 ];
 let said = -9999, turn = 0;
-const orb = createOrb(document.getElementById("bigorb"), () => { const s = (performance.now() - said) / 1000; return s < 1.7 ? (0.3 + 0.4 * Math.abs(Math.sin(s * 9))) * Math.sin((s / 1.7) * Math.PI) : 0; });
+// The same reminder the app sends, spoken by Sarvam's voice, one recording a language.
+const voice = new Audio();
+const hears = [];
+function hear(code) {
+  const again = !voice.paused && voice.src.endsWith(`ask-${code}.mp3`);
+  voice.pause();
+  for (const b of hears) b.setAttribute("aria-pressed", "false");
+  orb.set("idle");
+  speakIn(code);
+  if (again) return;
+  voice.src = `story/ask-${code}.mp3`;
+  voice.onended = () => { orb.set("idle"); for (const b of hears) b.setAttribute("aria-pressed", "false"); };
+  voice.play().then(() => {
+    orb.set("speak");
+    for (const b of hears) b.setAttribute("aria-pressed", String(b.lang === code));
+    const p = document.getElementById("cycle"), w = el("span", "ask", "“" + LINES[code] + "”");
+    p.lang = code;
+    p.replaceChildren(w);
+  }).catch(() => {});
+  track("remind_sent", { what: "heard", to: code });
+}
+const orb = createOrb(document.getElementById("bigorb"), () => { if (!voice.paused) return 0.35 + 0.3 * Math.abs(Math.sin(voice.currentTime * 7)) * Math.abs(Math.sin(voice.currentTime * 2.3)); const s = (performance.now() - said) / 1000; return s < 1.7 ? (0.3 + 0.4 * Math.abs(Math.sin(s * 9))) * Math.sin((s / 1.7) * Math.PI) : 0; });
 const written = khata.slice(-4);
 const bookbox = document.getElementById("bookbox");
 bookbox.append(W.book(written));
@@ -43,7 +64,7 @@ function next() {
   setTimeout(() => orb.set("idle"), 3000);
 }
 next();
-if (!calm.matches) setInterval(() => { if (!document.hidden) next(); }, 4600);
+if (!calm.matches) setInterval(() => { if (!document.hidden && voice.paused) next(); }, 4600);
 
 // Working parts of the app.
 const reason = (c) => t("why_" + c.why, { n: c.days, d: c.promise ? niceDate(c.promise.date) : "" });
@@ -58,7 +79,6 @@ function speakIn(code) {
   const s = el("span", "", LINES[code]);
   line.lang = code;
   line.replaceChildren(s);
-  for (const b of grid.children) b.setAttribute("aria-pressed", String(b.lang === code));
 }
-for (const code of Object.keys(LINES)) { const b = button("", NAMES[code], () => speakIn(code)); b.lang = code; grid.append(b); }
+for (const code of Object.keys(LINES)) { for (const at of [grid, document.getElementById("asks")]) { const b = button("", NAMES[code], () => hear(code)); b.lang = code; b.setAttribute("aria-pressed", "false"); at.append(b); hears.push(b); } }
 speakIn("kn-IN");

@@ -59,6 +59,7 @@ with sync_playwright() as pw:
     if PART in ("", "phone"):
         m = page(390, 844)
         m.goto(base + "/"); m.wait_for_selector("#board .w-deck"); m.wait_for_timeout(2600); shot(m, "land-390"); shot(m, "landfull-390", full_page=True); audit(m, "land 390")
+        m.click("#asks button[lang=te-IN]"); m.wait_for_timeout(1200); shot(m, "hear-390"); print("home speaks:", [v for v in VOICE if "ask-" in v], m.locator("#asks [aria-pressed=true]").count(), "pressed"); errs.extend([] if any("ask-te-IN" in v for v in VOICE) else ["home language did not speak"])
         m.goto(B); m.wait_for_selector("#today .w-deck"); ready(m); m.wait_for_timeout(1300); shot(m, "today-390"); shot(m, "todayfull-390", full_page=True); audit(m, "today 390")
         top = m.locator(".ask-card h3").last.inner_text(); m.click(".w-deck .pill"); m.wait_for_timeout(500); print("deck", top, "->", m.locator(".ask-card h3").last.inner_text())
         due = m.locator(".w-say strong").inner_text()

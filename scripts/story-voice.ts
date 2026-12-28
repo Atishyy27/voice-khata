@@ -3,6 +3,9 @@
 import { execFileSync } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import { Mouth } from "../api/_lib/voice";
+// The home page's reminder in 11 languages, the same words the app sends.
+// @ts-ignore a plain page module, no types
+import { LINES as REMIND } from "../public/reminders.mjs";
 const LINES: Record<string, string[]> = {
   en: ["So many people owe this shop money. Guptaji remembers only three.", "All of it is out there, on slips of paper nobody reads.", "So now, he just says it. Come, be Guptaji for a minute.",
     "Mohan just took goods. Tap the line, or hold the ball and say it.", "Now Mohan wants five hundred more. Should you give it? Ask the khata first.", "You need cash today. Ask the khata whom to collect from.", "Asking for money is awkward. Let the khata do it for you.", "That was a whole day at the counter. Now hold the ball, and say anything you like."],
@@ -20,6 +23,14 @@ async function main() {
     if (mouth.provider !== "sarvam" || raw.length < 48000) throw new Error(`${lang}${i + 1}: ${mouth.provider}, ${raw.length} bytes`);
     execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-f", "s16le", "-ar", "24000", "-ac", "1", "-i", "pipe:0", "-b:a", "64k", `public/story/${lang}${i + 1}.mp3`], { input: raw });
     console.log(lang + (i + 1), (raw.length / 48000).toFixed(1) + " s");
+  }
+  for (const [code, line] of Object.entries(REMIND as Record<string, string>)) {
+    const pcm: Buffer[] = [];
+    await mouth.speak(line, code, (b) => pcm.push(b));
+    const raw = Buffer.concat(pcm);
+    if (mouth.provider !== "sarvam" || raw.length < 48000) throw new Error(`${code}: ${mouth.provider}, ${raw.length} bytes`);
+    execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-f", "s16le", "-ar", "24000", "-ac", "1", "-i", "pipe:0", "-b:a", "64k", `public/story/ask-${code}.mp3`], { input: raw });
+    console.log(code, (raw.length / 48000).toFixed(1) + " s");
   }
   mouth.close();
 }
