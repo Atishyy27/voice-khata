@@ -12,7 +12,13 @@ def local(route):
     if path.startswith("api/") or not os.path.isfile(f): return route.continue_()
     kind = {"html": "text/html", "css": "text/css", "svg": "image/svg+xml"}.get(f.rsplit(".", 1)[1], "text/javascript")
     route.fulfill(path=f, headers={**HEADERS, "content-type": kind + "; charset=utf-8"})
-def ready(p): p.wait_for_function("document.getElementById('status').textContent.match(/Ready|तैयार/)", timeout=15000)
+def until(p, js, arg=None, ms=15000):
+    # Playwright's own wait uses eval, which our policy forbids.
+    for _ in range(ms // 100):
+        if p.evaluate(js, arg): return
+        p.wait_for_timeout(100)
+    raise TimeoutError("still false after %d ms: %s" % (ms, js[:80]))
+def ready(p): until(p, "() => /Ready|तैयार/.test(document.getElementById('status').textContent)")
 with sync_playwright() as pw:
     b = pw.chromium.launch(headless=True, args=["--password-store=basic", "--mute-audio", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"])
     def page(w, h, locale="en-IN"):
@@ -37,7 +43,7 @@ with sync_playwright() as pw:
     def ask(p, line):
         if not p.locator("#textIn").is_visible(): p.click("#talk"); p.wait_for_selector("#textIn", state="visible"); p.wait_for_timeout(400)
         n = p.locator(".turn").count(); p.fill("#textIn", line); p.press("#textIn", "Enter")
-        p.wait_for_function("n => { const r = document.querySelectorAll('.turn .bubble.bot > div:first-child'); return r.length > n && r[n].textContent !== '-' }", arg=n, timeout=15000)
+        until(p, "n => { const r = document.querySelectorAll('.turn .bubble.bot > div:first-child'); return r.length > n && r[n].textContent !== '-' }", n)
         print(line, "=>", p.locator(".bubble.bot > div:first-child").last.inner_text()); p.wait_for_timeout(900)
     m = page(390, 844)
     m.goto(base + "/"); m.wait_for_selector("#live li"); m.wait_for_timeout(900); shot(m, "land-390"); audit(m, "land 390")
