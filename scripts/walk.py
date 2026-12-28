@@ -2,7 +2,8 @@
 import json, os, sys, time
 from playwright.sync_api import sync_playwright
 base, out = sys.argv[1].split()[0].rstrip("/"), sys.argv[2]
-errs, LOGS = [], []
+errs, LOGS, VOICE = [], [], []
+PART = os.environ.get("PART", "")  # phone, tour390, tour1440, wide or sizes; empty walks all of it
 # The security headers Vercel will send, so a policy that breaks the page fails here first.
 HEADERS = {h["key"].lower(): h["value"] for h in json.load(open("vercel.json"))["headers"][0]["headers"]}
 def local(route):
@@ -17,8 +18,8 @@ def local(route):
         rows = [["Ramesh Sharma", 340, "credit", False, "2026-12-02", ""], ["Sunita", 1250, "credit", False, "2026-12-05", "chai patti"], ["Ramesh Sharma", 200, "credit", False, "2026-12-09", ""], ["Mohan", 480, "credit", False, "2026-12-14", "aata"], ["Kamal bhai", 75, "credit", False, "2026-12-15", ""], ["Iqbal", 225, "credit", False, "2026-12-22", "cheeni 5kg"]]
         return route.fulfill(status=200, content_type="application/json", body=json.dumps({"rows": [dict(zip(["name", "amount", "direction", "sure", "date", "note"], r)) for r in rows]}))
     if path.startswith("api/") or not os.path.isfile(f): return route.continue_()
-    kind = {"html": "text/html", "css": "text/css", "svg": "image/svg+xml", "jpg": "image/jpeg"}.get(f.rsplit(".", 1)[1], "text/javascript")
-    route.fulfill(path=f, headers={**HEADERS, "content-type": kind if kind == "image/jpeg" else kind + "; charset=utf-8"})
+    kind = {"html": "text/html", "css": "text/css", "svg": "image/svg+xml", "jpg": "image/jpeg", "mp3": "audio/mpeg"}.get(f.rsplit(".", 1)[1], "text/javascript")
+    route.fulfill(path=f, headers={**HEADERS, "content-type": kind if kind in ("image/jpeg", "audio/mpeg") else kind + "; charset=utf-8"})
 def until(p, js, arg=None, ms=15000):
     # Playwright's own wait uses eval, which our policy forbids.
     for _ in range(ms // 100):
@@ -34,6 +35,7 @@ with sync_playwright() as pw:
         if len(sys.argv) > 3: c.route(base + "/**", local)
         p = c.new_page()
         p.on("console", lambda m: errs.append(m.text) if m.type == "error" else None)
+        p.on("response", lambda r: VOICE.append(f"{r.url.rsplit('/', 1)[1]} {r.status}") if r.url.endswith(".mp3") else None)
         p.on("pageerror", lambda e: errs.append("PAGEERR " + str(e)))
         return p
     wide = lambda p: p.evaluate("document.documentElement.scrollWidth - innerWidth")
@@ -54,47 +56,50 @@ with sync_playwright() as pw:
         until(p, "n => { const r = document.querySelectorAll('.turn .bubble.bot > div:first-child'); return r.length > n && r[n].textContent !== '-' }", n)
         print(line, "=>", p.locator(".bubble.bot > div:first-child").last.inner_text()); p.wait_for_timeout(900)
     def tab(p, k, sel): p.locator(f"[data-tab={k}]").first.click(); p.wait_for_selector(sel); p.wait_for_timeout(1000)
-    m = page(390, 844)
-    m.goto(base + "/"); m.wait_for_selector("#board .w-deck"); m.wait_for_timeout(2600); shot(m, "land-390"); shot(m, "landfull-390", full_page=True); audit(m, "land 390")
-    m.goto(B); m.wait_for_selector("#today .w-deck"); ready(m); m.wait_for_timeout(1300); shot(m, "today-390"); shot(m, "todayfull-390", full_page=True); audit(m, "today 390")
-    top = m.locator(".ask-card h3").last.inner_text(); m.click(".w-deck .pill"); m.wait_for_timeout(500); print("deck", top, "->", m.locator(".ask-card h3").last.inner_text())
-    due = m.locator(".w-say strong").inner_text()
-    ask(m, "मोहन ने पाँच सौ दिए"); shot(m, "talk-390"); audit(m, "talk 390"); m.click("#hideTalk"); m.wait_for_timeout(400); print("due", due, "->", m.locator(".w-say strong").inner_text()); due = m.locator(".w-say strong").inner_text()
-    tab(m, "customers", "#customers .w-people"); shot(m, "customers-390", full_page=True); audit(m, "customers 390")
-    m.click(".w-scan .pill"); m.wait_for_selector(".scanrows li"); m.wait_for_timeout(500); shot(m, "scan-390"); audit(m, "scan 390")
-    m.locator(".side").nth(2).click(); m.click("#scanBody .main"); m.wait_for_timeout(1500); m.click("#scanBody .pill"); m.wait_for_timeout(1500)
-    tab(m, "today", "#today .w-deck"); print("scan and undo leaves", due, "=", m.locator(".w-say strong").inner_text()); ready(m)
-    m.click(".w-deck .main"); m.wait_for_selector(".remind blockquote", timeout=20000); m.wait_for_timeout(1200); shot(m, "remind-390"); shot(m, "person-390", full_page=True); audit(m, "person 390")
-    st = m.locator(".w-log a.pill").get_attribute("href"); m.go_back(); m.wait_for_selector("#today .w-deck"); print("back ok")
-    tab(m, "reports", "#reports .w-notes"); shot(m, "reports-390", full_page=True); audit(m, "reports 390"); m.locator(".key").nth(3).click(); m.wait_for_selector("#reports .w-people"); print("ring 60+ shows", m.locator(".w-people .row").count(), "people")
-    tab(m, "money", "#money .w-where"); shot(m, "money-390", full_page=True); audit(m, "money 390")
-    m.click("#gear"); m.wait_for_selector("#settings .w-data"); m.wait_for_timeout(500); shot(m, "settings-390", full_page=True); audit(m, "settings 390")
-    m.locator("#settings .tog").first.click(); m.wait_for_timeout(700); tab(m, "today", "#today .w-deck"); shot(m, "dark-390"); tab(m, "reports", "#reports .w-ring"); shot(m, "darkreports-390"); audit(m, "dark 390")
-    m.locator("#today").wait_for(state="attached"); tab(m, "customers", "#customers .bar2"); m.click("#customers .bar2 .main"); m.wait_for_selector("#eName"); shot(m, "entry-390"); audit(m, "entry form 390")
-    m.fill("#eName", "Naya Grahak"); m.fill("#eAmt", "0"); m.click("#form .main"); print("form refuses 0:", m.locator("#form .bad").inner_text()); m.fill("#eAmt", "125"); m.click("#form .main"); m.wait_for_timeout(1400)
-    m.click("#customers .bar2 .pill"); m.wait_for_selector("#entries .w-entries .row"); m.wait_for_timeout(900); shot(m, "entries-390"); audit(m, "entries 390"); print("form wrote:", m.locator("#entries .row").first.inner_text().replace("\\n", " "))
-    m.locator("#entries .row").first.click(); m.wait_for_selector("#form .danger"); m.click("#form .danger"); m.wait_for_timeout(900); print("form removed, first is now:", m.locator("#entries .row").first.inner_text().replace("\\n", " ")); m.keyboard.press("Escape")
-    n = page(390, 844); n.goto(base + "/app"); n.wait_for_selector(".w-setup"); ready(n); n.wait_for_timeout(600); shot(n, "setup1-390"); audit(n, "setup 390"); n.fill(".w-setup input", "Sharma Store"); n.click(".w-setup .main"); n.wait_for_selector(".w-setup .lgrid"); n.wait_for_timeout(600); shot(n, "setup2-390"); n.click(".w-setup .main"); n.wait_for_selector(".w-scan"); n.wait_for_timeout(600); shot(n, "setup3-390"); audit(n, "setup3 390"); n.close()
-    for pg in ("how", "privacy"): m.goto(base + "/" + pg); m.wait_for_timeout(1200); shot(m, pg + "-390", full_page=True); audit(m, pg + " 390")
-    m.goto(st); m.wait_for_selector(".khata"); shot(m, "statement-390"); audit(m, "statement 390")
+    if PART in ("", "phone"):
+        m = page(390, 844)
+        m.goto(base + "/"); m.wait_for_selector("#board .w-deck"); m.wait_for_timeout(2600); shot(m, "land-390"); shot(m, "landfull-390", full_page=True); audit(m, "land 390")
+        m.goto(B); m.wait_for_selector("#today .w-deck"); ready(m); m.wait_for_timeout(1300); shot(m, "today-390"); shot(m, "todayfull-390", full_page=True); audit(m, "today 390")
+        top = m.locator(".ask-card h3").last.inner_text(); m.click(".w-deck .pill"); m.wait_for_timeout(500); print("deck", top, "->", m.locator(".ask-card h3").last.inner_text())
+        due = m.locator(".w-say strong").inner_text()
+        ask(m, "मोहन ने पाँच सौ दिए"); shot(m, "talk-390"); audit(m, "talk 390"); m.click("#hideTalk"); m.wait_for_timeout(400); print("due", due, "->", m.locator(".w-say strong").inner_text()); due = m.locator(".w-say strong").inner_text()
+        tab(m, "customers", "#customers .w-people"); shot(m, "customers-390", full_page=True); audit(m, "customers 390")
+        m.click(".w-scan .pill"); m.wait_for_selector(".scanrows li"); m.wait_for_timeout(500); shot(m, "scan-390"); audit(m, "scan 390")
+        m.locator(".side").nth(2).click(); m.click("#scanBody .main"); m.wait_for_timeout(1500); m.click("#scanBody .pill"); m.wait_for_timeout(1500)
+        tab(m, "today", "#today .w-deck"); print("scan and undo leaves", due, "=", m.locator(".w-say strong").inner_text()); ready(m)
+        m.click(".w-deck .main"); m.wait_for_selector(".remind blockquote", timeout=20000); m.wait_for_timeout(1200); shot(m, "remind-390"); shot(m, "person-390", full_page=True); audit(m, "person 390")
+        st = m.locator(".w-log a.pill").get_attribute("href"); m.go_back(); m.wait_for_selector("#today .w-deck"); print("back ok")
+        tab(m, "reports", "#reports .w-notes"); shot(m, "reports-390", full_page=True); audit(m, "reports 390"); m.locator(".key").nth(3).click(); m.wait_for_selector("#reports .w-people"); print("ring 60+ shows", m.locator(".w-people .row").count(), "people")
+        tab(m, "money", "#money .w-where"); shot(m, "money-390", full_page=True); audit(m, "money 390")
+        m.click("#gear"); m.wait_for_selector("#settings .w-data"); m.wait_for_timeout(500); shot(m, "settings-390", full_page=True); audit(m, "settings 390")
+        m.locator("#settings .tog").first.click(); m.wait_for_timeout(700); tab(m, "today", "#today .w-deck"); shot(m, "dark-390"); tab(m, "reports", "#reports .w-ring"); shot(m, "darkreports-390"); audit(m, "dark 390")
+        m.locator("#today").wait_for(state="attached"); tab(m, "customers", "#customers .bar2"); m.click("#customers .bar2 .main"); m.wait_for_selector("#eName"); shot(m, "entry-390"); audit(m, "entry form 390")
+        m.fill("#eName", "Naya Grahak"); m.fill("#eAmt", "0"); m.click("#form .main"); print("form refuses 0:", m.locator("#form .bad").inner_text()); m.fill("#eAmt", "125"); m.click("#form .main"); m.wait_for_timeout(1400)
+        m.click("#customers .bar2 .pill"); m.wait_for_selector("#entries .w-entries .row"); m.wait_for_timeout(900); shot(m, "entries-390"); audit(m, "entries 390"); print("form wrote:", m.locator("#entries .row").first.inner_text().replace("\\n", " "))
+        m.locator("#entries .row").first.click(); m.wait_for_selector("#form .danger"); m.click("#form .danger"); m.wait_for_timeout(900); print("form removed, first is now:", m.locator("#entries .row").first.inner_text().replace("\\n", " ")); m.keyboard.press("Escape")
+        n = page(390, 844); n.goto(base + "/app"); n.wait_for_selector(".w-setup"); ready(n); n.wait_for_timeout(600); shot(n, "setup1-390"); audit(n, "setup 390"); n.fill(".w-setup input", "Sharma Store"); n.click(".w-setup .main"); n.wait_for_selector(".w-setup .lgrid"); n.wait_for_timeout(600); shot(n, "setup2-390"); n.click(".w-setup .main"); n.wait_for_selector(".w-scan"); n.wait_for_timeout(600); shot(n, "setup3-390"); audit(n, "setup3 390"); n.close()
+        for pg in ("how", "privacy"): m.goto(base + "/" + pg); m.wait_for_timeout(1200); shot(m, pg + "-390", full_page=True); audit(m, pg + " 390")
+        m.goto(st); m.wait_for_selector(".khata"); shot(m, "statement-390"); audit(m, "statement 390")
     # The first minute, played for real on a phone and on a laptop.
-    for w, h in ((390, 844), (1440, 900)):
-        f = page(w, h); f.goto(B + "&tour=1"); f.wait_for_selector(".story .crowd"); f.wait_for_timeout(1700); shot(f, f"story1-{w}"); print("tour sound button, direct link:", f.locator(".storysound").inner_text()); f.click(".storysound"); f.wait_for_timeout(600); print("tour sound button after a tap:", f.locator(".storysound").inner_text()); f.click(".story .scene"); f.wait_for_timeout(1300); shot(f, f"story2-{w}"); f.click(".story .scene"); f.wait_for_timeout(1300); shot(f, f"story3-{w}")
+    for w, h in [s for s in ((390, 844), (1440, 900)) if PART in ("", f"tour{s[0]}")]:
+        f = page(w, h); f.goto(B + "&tour=1"); f.wait_for_selector(".story .crowd"); f.wait_for_timeout(1700); shot(f, f"story1-{w}"); print("tour sound button, direct link:", f.locator(".toursound").inner_text()); f.click(".toursound"); f.wait_for_timeout(600); print("tour sound button after a tap:", f.locator(".toursound").inner_text()); f.click(".story .scene"); f.wait_for_timeout(1300); shot(f, f"story2-{w}"); f.click(".story .scene"); f.wait_for_timeout(1300); shot(f, f"story3-{w}")
         f.click(".story .main"); f.wait_for_selector(".coach"); ready(f); f.wait_for_timeout(900); shot(f, f"coach-{w}"); audit(f, f"coach {w}")
         for n in range(4):
             f.click(".coach .sayline"); f.wait_for_selector(".coach.ok", timeout=25000); f.wait_for_timeout(700); shot(f, f"coach{n + 1}-{w}"); print("tour step", n + 1, "done:", f.locator(".coach h2").inner_text())
-            f.wait_for_selector(".coach:not(.ok) .sayline" if n < 3 else ".finish", timeout=15000)
+            f.wait_for_selector(".coach:not(.ok) .sayline" if n < 3 else ".finish", timeout=30000)
         f.wait_for_timeout(700); shot(f, f"finish-{w}"); print("tour end:", f.locator(".finish h2").inner_text()); f.click(".finish .main"); f.close()
-    d = page(1440, 900)
-    d.goto(base + "/"); d.wait_for_selector("#board .w-deck"); d.wait_for_timeout(2600); shot(d, "land-1440"); shot(d, "landfull-1440", full_page=True); audit(d, "land 1440")
-    d.goto(B); d.wait_for_selector("#today .w-deck"); ready(d); d.wait_for_timeout(1300); shot(d, "today-1440"); audit(d, "today 1440")
-    for k, sel in [("customers", ".w-people"), ("reports", ".w-notes"), ("money", ".w-where"), ("settings", ".w-data")]: tab(d, k, f"#{k} {sel}"); shot(d, f"{k}-1440", full_page=True); audit(d, f"{k} 1440")
-    for w, h, loc in [(320, 640, "hi-IN"), (360, 740, "hi-IN"), (820, 1180, "en-IN"), (1100, 760, "hi-IN"), (1920, 1080, "en-IN")]:
+    if PART in ("", "wide"):
+        d = page(1440, 900)
+        d.goto(base + "/"); d.wait_for_selector("#board .w-deck"); d.wait_for_timeout(2600); shot(d, "land-1440"); shot(d, "landfull-1440", full_page=True); audit(d, "land 1440")
+        d.goto(B); d.wait_for_selector("#today .w-deck"); ready(d); d.wait_for_timeout(1300); shot(d, "today-1440"); audit(d, "today 1440")
+        for k, sel in [("customers", ".w-people"), ("reports", ".w-notes"), ("money", ".w-where"), ("settings", ".w-data")]: tab(d, k, f"#{k} {sel}"); shot(d, f"{k}-1440", full_page=True); audit(d, f"{k} 1440")
+    for w, h, loc in [] if PART not in ("", "sizes") else [(320, 640, "hi-IN"), (360, 740, "hi-IN"), (820, 1180, "en-IN"), (1100, 760, "hi-IN"), (1920, 1080, "en-IN")]:
         t = page(w, h, loc); t.goto(base + "/"); t.wait_for_selector("#board .w-deck"); t.wait_for_timeout(700); audit(t, f"land {w}")
         t.goto(B); t.wait_for_selector("#today .w-deck"); t.wait_for_timeout(1200); shot(t, f"today-{w}"); audit(t, f"today {w}")
         for k, sel in [("customers", ".w-people"), ("reports", ".w-notes"), ("money", ".w-where"), ("settings", ".w-data")]: tab(t, k, f"#{k} {sel}"); audit(t, f"{k} {w}")
         t.close()
     from collections import Counter
+    print("tour voice files:", VOICE)
     print("logged steps:", dict(Counter(e["ev"] for e in LOGS)))
     b.close()
 print("problems:", errs)

@@ -14,9 +14,35 @@ const STEPS = [
 export const tourSeen = () => localStorage.getItem(KEY) === "1";
 const over = () => localStorage.setItem(KEY, "1");
 
-export function createTour({ say, facts, home }) {
+export function createTour({ say, facts, home, speaking }) {
   let step = -1, started = 0, heard = false, waiting = false, card = null, timers = [], wasDark = false;
   const later = (f, ms) => timers.push(setTimeout(f, ms));
+
+  // ---- The voice ----
+  // One player for the whole tour. A browser may refuse sound before the first tap: then the button offers it.
+  const voice = new Audio();
+  let quiet = false, blocked = false;
+  const label = () => { for (const b of document.querySelectorAll(".toursound")) b.textContent = t(quiet || blocked ? "soundOn" : "soundOff"); };
+  function tell(n, ended, started) {
+    hush();
+    if (quiet) return;
+    voice.src = `story/${screenLang() === "hi" ? "hi" : "en"}${n}.mp3`;
+    voice.onended = ended || null;
+    voice.play().then(() => { blocked = false; label(); started?.((voice.duration || 5) * 1000); })
+      .catch((e) => { if (e.name === "NotAllowedError") { blocked = true; label(); track("tour", { what: "sound_blocked" }); } });
+  }
+  function hush() { voice.onended = null; voice.pause(); }
+  function soundButton(again, muted) {
+    return button("quiet toursound", t(quiet || blocked ? "soundOn" : "soundOff"), () => {
+      quiet = !(quiet || blocked);
+      blocked = false;
+      track("tour", { what: quiet ? "sound_off" : "sound_on" });
+      label();
+      if (!quiet) return again();
+      hush();
+      muted?.();
+    });
+  }
 
   // ---- The story ----
   async function play() {
@@ -26,34 +52,19 @@ export function createTour({ say, facts, home }) {
     d.setAttribute("aria-label", t("storyL"));
     for (let i = 0; i < 3; i++) bars.append(el("i"));
     const skip = button("quiet", t("skipB"), () => { track("tour", { what: "skip_story" }); end(); });
-    // The story is spoken. A browser may refuse sound before the first tap: then the button offers it, and any tap brings it.
-    const voice = new Audio();
-    let quiet = false;
-    const sound = button("quiet storysound", "", () => {
-      if (!voice.paused) { quiet = true; voice.pause(); label(); return advance(2500); }
-      quiet = false;
-      track("tour", { what: "sound_on" });
-      narrate();
-    });
-    const label = (on) => { sound.textContent = t(on ? "soundOff" : "soundOn"); sound.classList.toggle("ask", !on); };
     const beat = (ms) => bars.style.setProperty("--beat", ms + "ms");
     const advance = (ms) => { timers.forEach(clearTimeout); timers = []; if (at < scenes.length - 1) later(next, ms); };
     function narrate() {
       const mine = at, slow = calm.matches ? 6000 : 3600;
       beat(slow);
       advance(slow);
-      if (quiet) return label();
-      voice.src = `story/${screenLang() === "hi" ? "hi" : "en"}${at + 1}.mp3`;
-      voice.onended = () => { if (at === mine) advance(450); };
-      voice.play().then(() => {
+      tell(at + 1, () => { if (at === mine) advance(450); }, (ms) => {
         if (at !== mine) return;
-        label(true);
-        const ms = (voice.duration || 5) * 1000 + 450;
-        beat(ms);
-        advance(ms + 1500); // the end of the line moves it on; this is only the safety net
-      }).catch((e) => { if (e.name === "NotAllowedError") { label(); track("tour", { what: "sound_blocked" }); } });
+        beat(ms + 450);
+        advance(ms + 2000); // the end of the line moves it on; this is only the safety net
+      });
     }
-    label(true);
+    const sound = soundButton(narrate, () => advance(2500));
     d.append(bars, sound, stage, skip);
     document.body.append(d);
     const scenes = [
@@ -80,7 +91,7 @@ export function createTour({ say, facts, home }) {
       narrate();
       if (at === scenes.length - 1) stage.querySelector(".main").focus();
     };
-    const end = () => { voice.pause(); voice.onended = null; timers.forEach(clearTimeout); d.close(); d.remove(); over(); };
+    const end = () => { hush(); timers.forEach(clearTimeout); d.close(); d.remove(); over(); };
     d.onclick = (e) => { if (!e.target.closest("button") && at < scenes.length - 1) next(); };
     d.oncancel = () => end();
     d.tabIndex = -1;
@@ -103,6 +114,7 @@ export function createTour({ say, facts, home }) {
     if (n >= STEPS.length) return finish();
     track("tour", { what: STEPS[n].id, n });
     paint();
+    tell(n + 4);
   }
   function paint(ok) {
     const s = STEPS[step];
@@ -111,7 +123,7 @@ export function createTour({ say, facts, home }) {
     STEPS.forEach((_, i) => dots.append(el("i", i < step || (ok && i === step) ? "on" : "")));
     const line = button("sayline", "“" + s.line + "”", () => { if (say(s.line)) { waiting = true; card.classList.add("wait"); } });
     line.lang = "hi";
-    card = box("aside", "coach" + (ok ? " ok" : ""), dots, el("h2", "", t(ok ? "ok_" + s.id : "do_" + s.id)), ok ? null : line, ok ? null : box("div", "coachfoot", el("p", "small", t("orHold")), button("quiet", t("skipB"), () => { track("tour", { what: "skip", n: step }); stop(); })));
+    card = box("aside", "coach" + (ok ? " ok" : ""), dots, el("h2", "", t(ok ? "ok_" + s.id : "do_" + s.id)), ok ? null : line, ok ? null : box("div", "coachfoot", el("p", "small", t("orHold")), soundButton(() => tell(step + 4)), button("quiet", t("skipB"), () => { track("tour", { what: "skip", n: step }); stop(); })));
     card.setAttribute("role", "status");
     document.body.append(card);
   }
@@ -122,17 +134,18 @@ export function createTour({ say, facts, home }) {
     step = -1;
     const d = el("dialog", "finish"), burst = el("div", "burst");
     for (let i = 0; i < 26; i++) { const p = el("i"); p.style.setProperty("--a", (i / 26) * 360 + "deg"); p.style.setProperty("--d", 90 + (i * 37) % 90 + "px"); burst.append(p); }
-    const close = () => { d.close(); d.remove(); if (pref("dark") !== wasDark) setPref("dark", wasDark); }; // hand the shop back as it was
+    const close = () => { hush(); d.close(); d.remove(); if (pref("dark") !== wasDark) setPref("dark", wasDark); }; // hand the shop back as it was
     d.append(burst, el("h2", "", t("fin", { n: secs })), box("ul", "ticks", ...STEPS.map((s) => el("li", "", t("ok_" + s.id)))), button("main", t("finGo"), close));
     d.oncancel = (e) => { e.preventDefault(); close(); };
     document.body.append(d);
     d.showModal();
+    tell(8);
     buzz();
   }
-  function stop() { timers.forEach(clearTimeout); timers = []; card?.remove(); card = null; step = -1; }
+  function stop() { timers.forEach(clearTimeout); timers = []; card?.remove(); card = null; step = -1; hush(); }
 
   return {
-    play, stop,
+    play, stop, hush,
     // Every message from the server passes here; a step ends when its real result arrives.
     on(m) {
       if (step < 0) return;
@@ -143,7 +156,15 @@ export function createTour({ say, facts, home }) {
       buzz();
       paint(true);
       step = at;
-      later(() => { if (step === at) go(at + 1); }, at === 1 || at === 2 ? 6500 : 3800); // time to hear the answer
+const from = Date.now(), least = at === 1 || at === 2 ? 5000 : 3000;
+      const onward = () => { // the next line never talks over the answer
+        if (step !== at) return;
+        const gone = Date.now() - from;
+        if (gone < least || (speaking() && gone < 20000)) return later(onward, 300);
+        later(() => { if (step === at) go(at + 1); }, 500);
+      };
+      hush();
+      onward();
     },
   };
 }

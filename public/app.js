@@ -532,6 +532,7 @@ function openTalk() {
 async function press() {
   if (held || !lang) return;
   held = true;
+  tour.hush();
   downAt = Date.now();
   buzz();
   accepting = false;
@@ -618,6 +619,7 @@ function watchTurn() {
 function sendText(given) {
   const text = (given || $("textIn").value).trim().slice(0, TEXT_MAX);
   if (!text) return;
+  tour.hush();
   if (!ready || !ws || ws.readyState !== WebSocket.OPEN) {
     if (pendingText) { toast(t("wait1")); return false; }
     // Not connected yet: show the words now and send them the moment the server is ready.
@@ -850,6 +852,7 @@ function setup() {
 
 const tour = createTour({
   say: (line) => sendText(line) !== false,
+  speaking: () => Boolean(inFlight || (player && ctx && player.endsAt() > ctx.currentTime)),
   home: () => { document.body.classList.remove("talking"); if (views.open()) views.show(null, true); setTab("today"); },
   facts: async () => {
     const d = await views.facts();
