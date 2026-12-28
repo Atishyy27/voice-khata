@@ -1,7 +1,7 @@
 # Walks the live app as a visitor would, on five screen sizes, and saves pictures: python scripts/walk.py <url> <folder>
 import sys, time
 from playwright.sync_api import sync_playwright
-base, out = sys.argv[1], sys.argv[2]
+base, out = sys.argv[1].strip().rstrip("/"), sys.argv[2]
 errs = []
 def ready(p): p.wait_for_function("document.getElementById('status').textContent.match(/Ready|तैयार/)", timeout=15000)
 with sync_playwright() as pw:
