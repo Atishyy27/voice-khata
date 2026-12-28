@@ -1,6 +1,6 @@
 // The first minute. A short story that shows the problem, then four real acts on the demo shop: nothing here is staged,
 // each step is done only when the app has really done it. It can be skipped at any point and played again from Settings.
-import { t } from "./i18n.js";
+import { screenLang, t } from "./i18n.js";
 import { button, buzz, calm, el, box, face, pref, roll, setPref } from "./kit.js";
 import { track } from "./track.js";
 
@@ -26,7 +26,35 @@ export function createTour({ say, facts, home }) {
     d.setAttribute("aria-label", t("storyL"));
     for (let i = 0; i < 3; i++) bars.append(el("i"));
     const skip = button("quiet", t("skipB"), () => { track("tour", { what: "skip_story" }); end(); });
-    d.append(bars, stage, skip);
+    // The story is spoken. A browser may refuse sound before the first tap: then the button offers it, and any tap brings it.
+    const voice = new Audio();
+    let quiet = false;
+    const sound = button("quiet storysound", "", () => {
+      if (!voice.paused) { quiet = true; voice.pause(); label(); return advance(2500); }
+      quiet = false;
+      track("tour", { what: "sound_on" });
+      narrate();
+    });
+    const label = (on) => { sound.textContent = t(on ? "soundOff" : "soundOn"); sound.classList.toggle("ask", !on); };
+    const beat = (ms) => bars.style.setProperty("--beat", ms + "ms");
+    const advance = (ms) => { timers.forEach(clearTimeout); timers = []; if (at < scenes.length - 1) later(next, ms); };
+    function narrate() {
+      const mine = at, slow = calm.matches ? 6000 : 3600;
+      beat(slow);
+      advance(slow);
+      if (quiet) return label();
+      voice.src = `story/${screenLang() === "hi" ? "hi" : "en"}${at + 1}.mp3`;
+      voice.onended = () => { if (at === mine) advance(450); };
+      voice.play().then(() => {
+        if (at !== mine) return;
+        label(true);
+        const ms = (voice.duration || 5) * 1000 + 450;
+        beat(ms);
+        advance(ms + 1500); // the end of the line moves it on; this is only the safety net
+      }).catch((e) => { if (e.name === "NotAllowedError") { label(); track("tour", { what: "sound_blocked" }); } });
+    }
+    label(true);
+    d.append(bars, sound, stage, skip);
     document.body.append(d);
     const scenes = [
       () => {
@@ -49,10 +77,10 @@ export function createTour({ say, facts, home }) {
       if (++at >= scenes.length) return;
       [...bars.children].forEach((b, i) => { b.className = i < at ? "full" : i === at ? "now" : ""; });
       stage.replaceChildren(box("div", "scene", ...scenes[at]()));
-      if (at < scenes.length - 1) later(next, calm.matches ? 6000 : 3600);
-      else stage.querySelector(".main").focus();
+      narrate();
+      if (at === scenes.length - 1) stage.querySelector(".main").focus();
     };
-    const end = () => { timers.forEach(clearTimeout); d.close(); d.remove(); over(); };
+    const end = () => { voice.pause(); voice.onended = null; timers.forEach(clearTimeout); d.close(); d.remove(); over(); };
     d.onclick = (e) => { if (!e.target.closest("button") && at < scenes.length - 1) next(); };
     d.oncancel = () => end();
     d.tabIndex = -1;

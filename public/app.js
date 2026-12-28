@@ -419,7 +419,7 @@ function onMessage(ev) {
       sessionStorage.setItem(greetedKey(), "1");
       if (m.firstAudioMs != null) {
         cur().badge.textContent = t("answered", { s: ((m.firstAudioMs + TAIL_MS) / 1000).toFixed(1) });
-        log("first_audio", { ms: m.firstAudioMs });
+        log("first_audio", { ms: m.firstAudioMs, what: ctx ? ctx.state : "no_audio" }); // "running" = the device was really playing
       }
       if (player && ctx) {
         const wait = Math.max(0, player.endsAt() - ctx.currentTime) * 1000 + 150;

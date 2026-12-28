@@ -27,7 +27,7 @@ def until(p, js, arg=None, ms=15000):
     raise TimeoutError("still false after %d ms: %s" % (ms, js[:80]))
 def ready(p): until(p, "() => /Ready|तैयार/.test(document.getElementById('status').textContent)")
 with sync_playwright() as pw:
-    b = pw.chromium.launch(headless=True, args=["--password-store=basic", "--mute-audio", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"])
+    b = pw.chromium.launch(headless=True, args=["--password-store=basic", "--mute-audio", "--autoplay-policy=document-user-activation-required", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"])
     def page(w, h, locale="en-IN"):
         c = b.new_context(viewport={"width": w, "height": h}, locale=locale)
         c.add_init_script("if (!location.search.includes('tour')) localStorage.setItem('vk-tour', '1')")
@@ -79,7 +79,7 @@ with sync_playwright() as pw:
     m.goto(st); m.wait_for_selector(".khata"); shot(m, "statement-390"); audit(m, "statement 390")
     # The first minute, played for real on a phone and on a laptop.
     for w, h in ((390, 844), (1440, 900)):
-        f = page(w, h); f.goto(B + "&tour=1"); f.wait_for_selector(".story .crowd"); f.wait_for_timeout(1700); shot(f, f"story1-{w}"); f.click(".story .scene"); f.wait_for_timeout(1300); shot(f, f"story2-{w}"); f.click(".story .scene"); f.wait_for_timeout(1300); shot(f, f"story3-{w}")
+        f = page(w, h); f.goto(B + "&tour=1"); f.wait_for_selector(".story .crowd"); f.wait_for_timeout(1700); shot(f, f"story1-{w}"); print("tour sound button, direct link:", f.locator(".storysound").inner_text()); f.click(".storysound"); f.wait_for_timeout(600); print("tour sound button after a tap:", f.locator(".storysound").inner_text()); f.click(".story .scene"); f.wait_for_timeout(1300); shot(f, f"story2-{w}"); f.click(".story .scene"); f.wait_for_timeout(1300); shot(f, f"story3-{w}")
         f.click(".story .main"); f.wait_for_selector(".coach"); ready(f); f.wait_for_timeout(900); shot(f, f"coach-{w}"); audit(f, f"coach {w}")
         for n in range(4):
             f.click(".coach .sayline"); f.wait_for_selector(".coach.ok", timeout=25000); f.wait_for_timeout(700); shot(f, f"coach{n + 1}-{w}"); print("tour step", n + 1, "done:", f.locator(".coach h2").inner_text())
