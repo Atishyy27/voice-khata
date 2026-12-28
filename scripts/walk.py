@@ -101,7 +101,8 @@ with sync_playwright() as pw:
         for k, sel in [("customers", ".w-people"), ("reports", ".w-notes"), ("money", ".w-where"), ("settings", ".w-data")]: tab(t, k, f"#{k} {sel}"); audit(t, f"{k} {w}")
         t.close()
     # One tap, a real recorded voice in the microphone, and nothing else: it must stop by itself and write the entry.
-    if PART in ("", "voice"):
+    # Only against a deployed site: a page whose files are swapped in by the test cannot load a sound worklet.
+    if PART in ("", "voice") and len(sys.argv) < 4:
         b.close()
         b = pw.chromium.launch(headless=True, args=["--password-store=basic", "--disable-audio-output", "--autoplay-policy=no-user-gesture-required", "--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", "--use-file-for-fake-audio-capture=" + os.path.abspath("scripts/mohan-340.wav"), "--use-angle=swiftshader", "--enable-unsafe-swiftshader"])
         for how in ("tap", "hold", "silent"):
