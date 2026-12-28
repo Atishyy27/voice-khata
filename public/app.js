@@ -821,8 +821,7 @@ function setTab(next, tell = true) {
   setContext({ page: next });
   log("view", { to: next });
   const done = views.go(next);
-  if (tell && mode() !== was) send({ t: "mode", mode: mode() });
-  paintTries();
+  done.then(() => { if (tell && mode() !== was) send({ t: "mode", mode: mode() }); paintTries(); });
   history.replaceState(null, "", "#" + next);
   return done;
 }

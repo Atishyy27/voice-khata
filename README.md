@@ -29,6 +29,9 @@ India Runs on Voice. The ledger rules and the hold-to-talk turn come from that v
 | **My money**: household spending on the rules of Paisa, my own money tracker | `public/paisa.mjs` |
 | A photo of the old paper khata, read by **Sarvam Document AI**, checked row by row before anything is added | `api/scan.ts` |
 | Money that came back within a week of asking | `cameBack` in `public/book.mjs` |
+| An assistant that runs the whole app from any page: "reports dikhao", "Mohan ko yaad dilao", "chai 20" | `appAct` in `public/app.js` |
+| Who pays late, what is likely to come in, what has changed: engines from Paisa | `public/engines.mjs` |
+| Settle in full, fix or delete a named entry, quantity times rate, halve a shared bill | `api/_lib/ledger.ts`, `api/_lib/numbers.ts` |
 | New screens for phone and laptop, demo shop, spreadsheet, backup and restore | `public/` |
 | A payment reminder spoken in the customer's language, 11 languages | `api/_lib/reminder.ts` |
 | A guard so silence can never become an entry | `SILENCE_RMS` in `api/_lib/sarvam.ts` |
@@ -103,7 +106,7 @@ Small checks with synthetic speech, on 28 Dec 2026. Not field data: real shops a
 | Silence | no words, no entry |
 | Final words after release | 96 to 110 ms |
 | Sarvam 105B reading a turn | 334 to 580 ms |
-| 30 typed sentences (4 languages), right meaning | 29 of 30; code now covers the one it missed |
+| 65 typed counter sentences, exact person, amount, side and day (`scripts/counter-check.mjs`) | 65 of 65 on the last run; single runs vary, the lowest after the fixes was 46 of 50 |
 | The same 4-turn "which Ramesh?" conversation, exact balances | 6 of 6 |
 
 Reproduce with `scripts/sarvam-probe.ts`, `scripts/collect-check.ts` and `scripts/chat-check.mjs`. Unit tests and types run on every push, and a real browser walks the app on five screen sizes (`scripts/walk.py`).
@@ -124,7 +127,8 @@ written as spoken, and "-500" was written as 500. Pages now also send a content 
 
 ## Privacy
 
-We log steps, never words: a random visit id, which button, how long it took, what kind of reply, and errors.
+We log steps, never words: a random visit id, which button, how long it took, what kind of reply, and errors. A sentence
+reaches us only if you tap "Send this sentence to the makers". Settings has a switch that turns the page's steps off.
 
 The khata is stored on the phone. The server holds it in memory while the page is open. Speech, words and customer names
 go to Sarvam, or to the fallback providers if Sarvam fails. It says it is an AI in its first reply. A statement

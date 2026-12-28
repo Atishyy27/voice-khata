@@ -357,7 +357,8 @@ export function toKharchaIntent(raw: any): KharchaIntent {
         ...(split ? { split } : {}),
       });
     }
-    return items.length ? { kind, items } : { kind: "other" };
+    const priced = kind === "add" && items.length > 1 ? items.filter((it) => it.amount > 0 || it.calc) : items;
+    return priced.length ? { kind, items: priced } : { kind: "other" };
   }
   const named = String(raw?.of ?? "").trim().slice(0, 40);
   const of = /aakhri|akhri|last|pichh?l|आखिरी|आख़िरी|पिछल/i.test(named) ? "" : named; // "the last one" names no item
