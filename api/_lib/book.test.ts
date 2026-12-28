@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { collect, customersOf, packStatement, promiseDate, readStatement, statementOf, toCsv, totals, unpaid, type MetaMap } from "../../public/book.mjs";
 import { demoShop } from "../../public/demo.mjs";
@@ -71,4 +73,11 @@ describe("sharing", () => {
   it("writes a CSV no spreadsheet will run", () => {
     expect(toCsv([{ ...e("=SUM(A1)", 5, today), said: 'a "b"' }]).split("\r\n")[1]).toBe(`${today},"'=SUM(A1)",5,,"","a ""b"""`);
   });
+});
+
+it("the server copy matches the browser file", () => {
+  const src = readFileSync("public/book.mjs", "utf8").replace(/\r\n/g, "\n");
+  const { outputText } = ts.transpileModule(src, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } });
+  const copy = readFileSync("api/_lib/book.js", "utf8").replace(/\r\n/g, "\n");
+  expect(copy.slice(copy.indexOf("\n") + 1)).toBe(outputText.replace(/\r\n/g, "\n"));
 });

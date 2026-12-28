@@ -11,7 +11,7 @@ import { appendToSheet, rowsFor, sheetUrl } from "./sheet";
 import { chosenCustomer, onlySaidNames } from "./spoken";
 import { track } from "./telemetry";
 import { Ears, Mouth, voiceReady } from "./voice";
-import type { MetaMap } from "../../public/book.mjs";
+import type { MetaMap } from "./book";
 import type { Entry, Expense, Intent, KharchaIntent, Op, SessionState } from "./types";
 
 const FRAME_BYTES = 1024;

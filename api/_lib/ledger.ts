@@ -1,4 +1,4 @@
-import { collect, daysBetween, promiseDate, totals, type MetaMap } from "../../public/book.mjs";
+import { collect, daysBetween, promiseDate, totals, type MetaMap } from "./book";
 import { extractAmount } from "./numbers";
 import type { Customer, Entry, Intent, ParsedEntry, SessionState, TurnResult, Op, Reply } from "./types";
 
