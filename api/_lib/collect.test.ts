@@ -9,7 +9,7 @@ import type { SessionState } from "./types";
 
 const today = "2026-12-28";
 const demo = demoShop(today);
-const state: SessionState = { entries: demo.entries, lastIds: [] };
+const state: SessionState = { entries: demo.entries.filter((e) => (e as { book?: string }).book !== "kharcha"), lastIds: [] };
 const ctx = { today, now: today + "T10:00:00Z", newId: () => "x", meta: validMeta(demo.meta) };
 
 describe("collecting by voice", () => {

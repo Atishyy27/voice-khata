@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import WebSocket from "ws";
 import { answerPending, applyIntent, asAnswer, balance, customers, dropEntry } from "./ledger";
+import { keysOf } from "./keys";
 import { applyKharcha, type KharchaState } from "./kharcha";
 import { extractAmounts } from "./numbers";
 import { parseKharcha, parseUtterance } from "./parse";
@@ -51,6 +52,12 @@ export function crossCheck(intent: Intent, text: string): Intent {
     return { ...intent, fix: { ...intent.fix, amount: a } };
   }
   return intent;
+}
+
+// "आटा 340 जोड़ दो" while Mohan's khata is open names nobody, so it is Mohan's.
+export function forOpen(intent: Intent, open?: { name: string; nameKey: string }): Intent {
+  if (!open || intent.kind !== "add") return intent;
+  return { ...intent, entries: intent.entries?.map((e) => (e.nameKey || e.name ? e : { ...e, name: open.name, nameKey: open.nameKey })) };
 }
 
 // Same rule for household spending: one amount in the transcript wins over a different amount on one item or a correction.
@@ -128,6 +135,7 @@ export function validMeta(raw: unknown): MetaMap {
 export class Session {
   private state: SessionState = { entries: [], lastIds: [] };
   private meta: MetaMap = {};
+  private openKey = ""; // the customer whose khata is on the page: "iske khate mein" means them
   private kState: KharchaState = { expenses: [], lastIds: [] };
   private mode: "khata" | "kharcha" = "khata";
   private lang = "hi-IN";
@@ -163,7 +171,7 @@ export class Session {
     });
     ws.on("close", () => this.dispose());
     ws.on("error", () => this.dispose());
-    if (!voiceReady() || !(process.env.SARVAM_API_KEY || process.env.GROQ_API_KEY)) this.fail(new Error("server keys missing"), "config");
+    if (!voiceReady() || !(keysOf("SARVAM").length || keysOf("GROQ").length)) this.fail(new Error("server keys missing"), "config");
   }
 
   private send(obj: object) {
@@ -200,6 +208,10 @@ export class Session {
       return;
     }
     if (m.t === "undo") return this.undo(m.id);
+    if (m.t === "open") {
+      this.openKey = typeof m.nameKey === "string" ? m.nameKey : "";
+      return;
+    }
     if (m.t === "asked") {
       if (typeof m.nameKey === "string") this.meta = { ...this.meta, [m.nameKey]: { ...this.meta[m.nameKey], asked: istToday() } };
       return;
@@ -230,6 +242,7 @@ export class Session {
     this.mode = modeOf(m.mode);
     this.state = { entries: validEntries(m.entries), lastIds: [] };
     this.meta = validMeta(m.meta);
+    this.openKey = typeof m.open === "string" ? m.open : "";
     this.kState = { expenses: validExpenses(m.entries), lastIds: [] };
     this.stt?.close();
     this.stt = this.makeStt();
@@ -365,9 +378,9 @@ export class Session {
     const chosen = direct ? null : chosenCustomer(this.state, text);
     const parsed = direct || chosen
       ? { intent: chosen ?? ({ kind: "other" } as Intent), model: "pending" }
-      : await parseUtterance(text, { customers: customers(this.state.entries), pending: this.state.pending });
+      : await parseUtterance(text, { customers: customers(this.state.entries), pending: this.state.pending, open: customers(this.state.entries).find((c) => c.nameKey === this.openKey) });
     if (turn !== this.turn || this.closed) return;
-    const heard = crossCheck(parsed.intent, text);
+    const heard = crossCheck(forOpen(parsed.intent, customers(this.state.entries).find((c) => c.nameKey === this.openKey)), text);
     const answer = asAnswer(this.state, heard, text);
     const intent = answer === heard ? onlySaidNames(this.state.entries, heard, text) : answer;
     const parseMs = Date.now() - parseStart;
@@ -401,7 +414,7 @@ export class Session {
 
     const result = applyKharcha(this.kState, intent, { today: istToday(), now: new Date().toISOString(), newId: () => randomUUID() });
     this.kState = result.state;
-    if (result.ops.length) this.send({ t: "ops", ops: result.ops });
+    if (result.ops.length) this.send({ t: "ops", ops: result.ops, book: "kharcha" });
 
     console.log(JSON.stringify({ ev: "turn", kind: "kh_" + intent.kind, reply: result.reply.key, sttMs, parseMs, model: parsed.model }));
     track("turn", { session: this.sid, lang: this.lang, kind: "kh_" + intent.kind, reply: result.reply.key, stt_ms: sttMs, parse_ms: parseMs, model: parsed.model, ok: true });

@@ -8,42 +8,39 @@
 <title>Voice Khata</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mukta:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Devanagari:wght@400..700&family=Tiro+Devanagari+Hindi&display=swap">
 <link rel="stylesheet" href="/style.css">
 </head>
 <body class="app">
 <header class="top">
-  <h1 id="shopName">Voice Khata</h1>
-  <span id="sample" class="sample" data-t="sample" hidden></span>
-  <button id="langbtn" class="quiet" type="button"></button>
-  <button id="shopbtn" class="quiet" type="button" data-t="shopBtn"></button>
+  <div class="brand"><strong id="shopName">Voice Khata</strong><span id="sample" data-t="sample" hidden></span></div>
+  <nav class="tabs" role="tablist">
+    <button id="tabShop" type="button" role="tab" aria-controls="shopBook" data-t="tabShop"></button>
+    <button id="tabMine" type="button" role="tab" aria-controls="mine" data-t="tabMine"></button>
+  </nav>
+  <div class="tools">
+    <button id="langbtn" class="pill" type="button"></button>
+    <button id="shopbtn" class="pill icon" type="button" data-label="openShop"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M4 10v10h16V10M3 6l1.5-3h15L21 6v2a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0zM10 20v-5h4v5"/></svg></button>
+  </div>
 </header>
 
-<main id="main">
-  <section id="home" aria-labelledby="dueLine"></section>
-  <section id="person" aria-live="off"></section>
-  <section id="voice">
-    <div id="talkhead"><div id="status" role="status" aria-live="polite"></div><button id="hideTalk" class="quiet" type="button" data-t="close" data-label="hideTalk"></button></div>
-    <div id="thread" tabindex="-1"></div>
-    <div id="tries"><p data-t="tryT"></p><div id="tryList"></div></div>
+<div class="wrap">
+  <main id="shopBook" role="tabpanel" aria-labelledby="tabShop"><section id="home"></section><section id="person" hidden></section></main>
+  <main id="mine" role="tabpanel" aria-labelledby="tabMine" hidden></main>
+  <aside id="voice">
+    <div id="talkhead"><p id="status" role="status" aria-live="polite"></p><button id="hideTalk" class="pill icon" type="button" data-label="hideTalk"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button></div>
+    <div id="thread"></div>
+    <div id="intro"><h2 data-t="greet"></h2><p data-t="tapSay"></p><div class="tries"></div></div>
     <div class="composer">
-      <div class="cmp-row">
-        <label class="sr" for="textIn" data-t="type"></label>
-        <input id="textIn" type="text" maxlength="300" autocomplete="off" enterkeyhint="send" data-ph="type">
-        <button id="send" type="button" data-label="send">
-          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M2 21l21-9L2 3v7l15 2-15 2z"/></svg>
-        </button>
-        <div class="mic-wrap">
-          <div id="timer">0:00</div>
-          <button id="talk" type="button" data-label="mic">
-            <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path fill="currentColor" d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-2.08A7 7 0 0 0 19 12h-2z"/></svg>
-          </button>
-        </div>
-      </div>
-      <p id="hint" data-t="hint"></p>
+      <label class="sr" for="textIn" data-t="type"></label>
+      <input id="textIn" type="text" maxlength="300" autocomplete="off" enterkeyhint="send" data-ph="type">
+      <button id="send" type="button" data-label="send"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
+      <span id="timer">0:00</span>
+      <button id="talk" type="button" data-label="mic"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path fill="currentColor" d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-2.08A7 7 0 0 0 19 12h-2z"/></svg></button>
     </div>
-  </section>
-</main>
+    <p id="hint" data-t="hint"></p>
+  </aside>
+</div>
 
 <div id="toast" role="status"></div>
 

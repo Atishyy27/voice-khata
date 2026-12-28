@@ -82,7 +82,10 @@ let queue = [];
 let turn = null; // latest chat turn: { root, user, bot, reply, badge, cards, typed }
 const logQueue = [];
 let remindKey = null; // whose reminder is being spoken
-const views = createViews({ shop, onRemind, onClose, onAsked: (nameKey) => send({ t: "asked", nameKey }), toast });
+const BOOK_KEY = "vk-book";
+let book = localStorage.getItem(BOOK_KEY) === "mine" ? "mine" : "shop";
+const mode = () => (book === "mine" ? "kharcha" : "khata");
+const views = createViews({ say: (line) => sendText(line), onOpen: (nameKey) => { send({ t: "open", nameKey }); paintTries(); }, shop, onRemind, onClose, onAsked: (nameKey) => send({ t: "asked", nameKey }), toast });
 
 function setStatus(text, kind = "") {
   const s = $("status");
@@ -152,7 +155,7 @@ function scrollThread() { const box = $("thread"); box.scrollTop = box.scrollHei
 // Starts a turn: a user bubble (#heard holds the live or final words) and an assistant bubble
 // (#reply holds the reply text, #badge the latency chip). Ids move to the newest turn.
 function newTurn(typed, text = "") {
-  document.body.classList.add("talking");
+  document.body.classList.add("talking", "talked");
   const thread = $("thread");
   if (turn) {
     turn.user.removeAttribute("id");
@@ -260,9 +263,12 @@ function entryCard(e) {
   card.dataset.id = e.id;
   const undo = el("button", "kundo", t("undo"));
   undo.type = "button";
-  undo.setAttribute("aria-label", `${t("undo")}: ${e.name} ${money(e.amount)}`);
+  const own = e.book === "kharcha";
+  const name = own ? e.item : e.name;
+  const kind = own ? t("cats")[e.category] || t("cats").other : t(e.direction === "payment" ? "jama" : "udhaar");
+  undo.setAttribute("aria-label", `${t("undo")}: ${name} ${money(e.amount)}`);
   undo.onclick = () => undoEntry(e.id);
-  card.append(el("span", "kc-main", e.name), el("span", "kc-kind", t(e.direction === "payment" ? "jama" : "udhaar")), el("span", "kc-amt", money(e.amount)), undo);
+  card.append(el("span", "kc-main", name), el("span", "kc-kind", kind), el("span", "kc-amt", money(e.amount)), undo);
   return card;
 }
 
@@ -301,7 +307,7 @@ function connect() {
       () => setStatus(t("noServer"), "err"), 8000);
     const [entries, meta] = await Promise.all([allEntries(), allMeta()]);
     if (sock === ws && sock.readyState === WebSocket.OPEN) {
-      sock.send(JSON.stringify({ t: "hello", lang, entries, meta, greeted: sessionStorage.getItem(greetedKey()) === "1" }));
+      sock.send(JSON.stringify({ t: "hello", lang, entries, meta, mode: mode(), open: views.open() || "", greeted: sessionStorage.getItem(greetedKey()) === "1" }));
       log("ws_open");
     }
   };
@@ -724,6 +730,38 @@ $("reset").onclick = async () => {
   connect();
 };
 
+// ---- The two books: the shop's khata and my own money ----
+
+function paintTries() {
+  const box = document.querySelector("#intro .tries");
+  box.textContent = "";
+  for (const line of t(book === "mine" ? "triesMine" : views.open() ? "triesOne" : "tries")) {
+    const b = el("button", "chip", line);
+    b.type = "button";
+    b.lang = "hi";
+    b.onclick = () => sendText(line);
+    box.append(b);
+  }
+}
+function paintBook() {
+  $("shopBook").hidden = book !== "shop";
+  $("mine").hidden = book !== "mine";
+  $("tabShop").setAttribute("aria-selected", String(book === "shop"));
+  $("tabMine").setAttribute("aria-selected", String(book === "mine"));
+  paintTries();
+}
+function setBook(next) {
+  if (next === book) return;
+  book = next;
+  localStorage.setItem(BOOK_KEY, book);
+  send({ t: "mode", mode: mode() });
+  paintBook();
+  views.refresh();
+  scrollTo(0, 0);
+}
+$("tabShop").onclick = () => setBook("shop");
+$("tabMine").onclick = () => setBook("mine");
+
 // ---- Start ----
 
 function paintAll() {
@@ -738,14 +776,7 @@ function paintAll() {
   $("restore").hidden = isDemo;
   $("otherShop").textContent = t(isDemo ? "mine" : "demoOpen");
   $("otherShop").href = isDemo ? "/app" : "/app?shop=demo";
-  $("tryList").textContent = "";
-  for (const line of t("tries")) {
-    const b = el("button", "", line);
-    b.type = "button";
-    b.lang = "hi";
-    b.onclick = () => sendText(line);
-    $("tryList").append(b);
-  }
+  paintBook();
   if (ready && !talking) setIdle();
   return views.refresh();
 }

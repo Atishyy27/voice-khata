@@ -9,11 +9,11 @@
 <title>Voice Khata: say the udhaar, collect the money</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mukta:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Devanagari:wght@400..700&family=Tiro+Devanagari+Hindi&display=swap">
 <link rel="stylesheet" href="/style.css">
 </head>
 <body class="land">
-<header class="bar"><span class="mark">Voice Khata</span><nav><a href="/app">Start my own khata</a></nav></header>
+<header class="bar"><span class="mark">Voice Khata</span><nav><a class="pill" href="/app">Start my own khata</a></nav></header>
 <main>
   <section class="hero">
     <div>
@@ -42,6 +42,12 @@
   </section>
 
   <section class="part">
+    <div><h2>Your own spending, on the same mic</h2>
+      <p>Say “chai 20, auto 50” and it is sorted by where it went. Split a dinner with Rahul, and only your half counts as spent. His half waits under his name until he pays it back.</p></div>
+    <blockquote lang="hi">राहुल के साथ डिनर बारह सौ, आधा मेरा</blockquote>
+  </section>
+
+  <section class="part">
     <div><h2>The numbers are ours, not the model’s</h2>
       <p>Sarvam’s speech and language models hear the sentence and speak the answer. Every sum, balance and ranking is ordinary code with tests. If a sentence is unclear, it asks: “Which Ramesh?”</p></div>
     <div><h2>The khata stays with you</h2>
@@ -58,11 +64,12 @@ const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" 
 const { entries, meta } = demoShop(today);
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; n.textContent = text ?? ""; return n; };
 const money = (n) => "₹" + new Intl.NumberFormat("en-IN").format(n);
+const face = (name) => { const n = el("span", "face f" + ([...name].reduce((a, ch) => a + ch.codePointAt(0), 0) % 4), name.split(" ").map((w) => w[0]).join("")); n.setAttribute("aria-hidden", "true"); return n; };
 const date = (d) => new Date(d + "T00:00:00Z").toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "UTC" });
 for (const c of collect(entries, Object.fromEntries(meta.map((m) => [m.nameKey, m])), today).ask.slice(0, 4)) {
   const li = el("li"), row = el("div", "row"), who = el("span", "who");
   who.append(el("span", "name", c.name), el("span", c.why === "promise_due" ? "why late" : "why", c.why === "promise_due" ? `Promised to pay by ${date(c.promise.date)}` : `Unpaid for ${c.days} days`));
-  row.append(who, el("span", "amt", money(c.balance)));
+  row.append(face(c.name), who, el("span", "amt", money(c.balance)));
   li.append(row);
   document.getElementById("live").append(li);
 }

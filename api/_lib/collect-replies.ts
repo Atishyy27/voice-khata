@@ -1,4 +1,4 @@
-import type { CollectReply } from "./types";
+import type { CollectReply, KharchaReply } from "./types";
 
 // Lines for collecting money. Hindi and English were written by hand; the other nine have not been reviewed by
 // native speakers. A language without its own lines here uses Hindi.
@@ -88,4 +88,19 @@ export function sayCollect(reply: CollectReply, lang: string, money: (n: number)
       return reply.first ? `${line} ${fill(p.first, { name: reply.first })}` : line;
     }
   }
+}
+
+// Friends who shared a bill, in the "my money" book. Hindi, English and three more; the rest hear Hindi.
+const FRIENDS: Record<string, { back: string; clear: string; left: string; owed: string; none: string }> = {
+  "hi-IN": { back: "{name} ने {amt} लौटाए।", clear: "अब हिसाब बराबर है।", left: "{amt} और लेने हैं।", owed: "{name} से {amt} लेने हैं।", none: "किसी दोस्त से कुछ लेना बाकी नहीं।" },
+  "en-IN": { back: "{name} gave back {amt}.", clear: "You are settled.", left: "{amt} still to come.", owed: "{name} owes you {amt}.", none: "No friend owes you anything." },
+  "mr-IN": { back: "{name} यांनी {amt} परत दिले.", clear: "आता हिशोब पूर्ण झाला.", left: "अजून {amt} यायचे आहेत.", owed: "{name} यांच्याकडून {amt} यायचे आहेत.", none: "कोणाकडूनही काही यायचे नाही." },
+  "gu-IN": { back: "{name} એ {amt} પાછા આપ્યા.", clear: "હવે હિસાબ બરાબર છે.", left: "હજી {amt} લેવાના છે.", owed: "{name} પાસેથી {amt} લેવાના છે.", none: "કોઈ પાસેથી કંઈ લેવાનું બાકી નથી." },
+  "kn-IN": { back: "{name} {amt} ವಾಪಸ್ ಕೊಟ್ಟರು.", clear: "ಈಗ ಲೆಕ್ಕ ಸರಿಯಾಗಿದೆ.", left: "ಇನ್ನೂ {amt} ಬರಬೇಕು.", owed: "{name} ಅವರಿಂದ {amt} ಬರಬೇಕು.", none: "ಯಾರಿಂದಲೂ ಏನೂ ಬರಬೇಕಾಗಿಲ್ಲ." },
+};
+export function sayFriends(reply: Extract<KharchaReply, { key: "kh_settled" | "kh_owed" }>, lang: string, money: (n: number) => string): string {
+  const p = FRIENDS[lang] ?? FRIENDS["hi-IN"];
+  const put = (tpl: string, name: string, n: number) => tpl.replace("{name}", () => name).replace("{amt}", () => money(n));
+  if (reply.key === "kh_owed") return reply.items.length ? reply.items.map((i) => put(p.owed, i.name, i.owes)).join(" ") : p.none;
+  return `${put(p.back, reply.name, reply.amount)} ${reply.owes > 0 ? put(p.left, reply.name, reply.owes) : p.clear}`;
 }

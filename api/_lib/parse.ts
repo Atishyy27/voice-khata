@@ -1,3 +1,4 @@
+import { keyFault, keyOrder, restKey } from "./keys";
 import { CATEGORIES } from "./kharcha";
 import type {
   Customer, Direction, Intent, IntentKind, KharchaIntent, KharchaItem, KharchaKind, ParsedEntry, Pending, Split,
@@ -10,7 +11,7 @@ const SARVAM_URL = "https://api.sarvam.ai/v2/chat/completions";
 const MODELS = ["sarvam-105b", "openai/gpt-oss-20b", "openai/gpt-oss-120b", "gemini-flash-lite-latest"];
 const GEMINI_URL = (m: string) => `https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`;
 const KINDS: IntentKind[] = ["add", "correct", "remove_last", "query_total", "query_today", "query_collect", "close_day", "promise", "clarify_answer", "other"];
-const KH_KINDS: KharchaKind[] = ["add", "correct", "query_today", "query_month", "query_category", "other"];
+const KH_KINDS: KharchaKind[] = ["add", "correct", "settle", "query_owed", "query_today", "query_month", "query_category", "other"];
 
 const RULES = `You turn one utterance from an Indian kirana shopkeeper into JSON for his credit ledger (khata).
 The utterance can be in any Indian language mixed with English. Reply with one JSON object only.
@@ -51,7 +52,7 @@ If the spoken name is clearly one existing customer, use that customer's nameKey
 const KHARCHA_RULES = `You turn one utterance from an Indian household (the mother who runs the house) into JSON for her
 spending tracker (kharcha). The utterance can be in any Indian language mixed with English. Reply with one JSON object only.
 
-{"kind": "add"|"correct"|"query_today"|"query_month"|"query_category"|"other",
+{"kind": "add"|"correct"|"settle"|"query_owed"|"query_today"|"query_month"|"query_category"|"other",
  "items": [{"item": string, "amount": number, "category": string, "dayOffset": number, "note": string, "split"?: {"with": string, "myShare": number}}],
  "fix": {"item"?: string, "amount"?: number, "category"?: string},
  "category": string}
@@ -61,6 +62,9 @@ kind:
 - correct: fixes the item just spoken. Starts with nahi, nahin, galat, no, not, sorry, or gives only a new value.
   "nahi, chai 25 thi" -> {"kind":"correct","fix":{"item":"chai","amount":25}}.
 - query_today: asks what was spent today ("aaj kitna kharcha hua").
+- settle: a friend gave back money ("Rahul ne 600 wapas diye", "Rahul paid me back 600"). "items": [{"item":"wapas","amount":600,
+  "category":"other","dayOffset":0,"split":{"with":"Rahul","myShare":0}}].
+- query_owed: asks which friends still owe money ("kaun kaun paise dega", "Rahul kitna dega").
 - query_month: asks this month's total ("is mahine kitna").
 - query_category: asks the total for one kind of spending ("khane pe kitna" -> category "khana"). Put it in "category".
 - other: anything else.
@@ -111,9 +115,9 @@ export async function callModel(system: string, text: string): Promise<CallResul
         return { json, model, ms: Date.now() - started };
       }
       const sarvam = model.startsWith("sarvam");
-      const key = sarvam ? process.env.SARVAM_API_KEY : process.env.GROQ_API_KEY;
-      if (!key) throw new Error(`no key for ${model}`);
-      const res = await fetch(sarvam ? SARVAM_URL : GROQ_URL, {
+      const keys = keyOrder(sarvam ? "SARVAM" : "GROQ");
+      if (!keys.length) throw new Error(`no key for ${model}`);
+      const ask = (key: string) => fetch(sarvam ? SARVAM_URL : GROQ_URL, {
         method: "POST",
         headers: {
           ...(sarvam ? { "api-subscription-key": key } : { Authorization: `Bearer ${key}` }),
@@ -128,6 +132,12 @@ export async function callModel(system: string, text: string): Promise<CallResul
         }),
         signal: AbortSignal.timeout(4000),
       });
+      let res = await ask(keys[0]);
+      for (let i = 1; keyFault(res.status); i++) {
+        restKey(keys[i - 1]);
+        if (i >= keys.length) break;
+        res = await ask(keys[i]);
+      }
       if (!res.ok) throw new Error(`${model} ${res.status}`); // status only: a provider body can echo the user's words
       const body = (await res.json()) as { choices: { message: { content: string } }[] };
       const json = JSON.parse(body.choices[0].message.content);
@@ -141,7 +151,7 @@ export async function callModel(system: string, text: string): Promise<CallResul
 
 export async function parseUtterance(
   text: string,
-  ctx: { customers: Customer[]; pending?: Pending },
+  ctx: { customers: Customer[]; pending?: Pending; open?: Customer },
 ): Promise<ParseResult> {
   const known = ctx.customers.map((c) => `${c.name} (${c.nameKey})`).join(", ") || "none yet";
   const options = ctx.pending?.candidates ?? [];
@@ -157,7 +167,11 @@ export async function parseUtterance(
 The agent just asked whose entry this is. If the shopkeeper is answering with a customer name, reply ` +
         `{"kind":"clarify_answer","name":<name as spoken>,"nameKey":<lowercase Latin letters>}.`
       : "";
-  const r = await callModel(`${RULES}\n\nExisting customers: ${known}.${asked}${askedName}`, text);
+  const onScreen = ctx.open
+    ? `\nThe page on screen is the khata of ${ctx.open.name} (nameKey ${JSON.stringify(ctx.open.nameKey)}). "iske", "inke", "uske", "is khate mein", ` +
+      `"this customer", or an entry with no name at all means that customer. A name that is said always wins.`
+    : "";
+  const r = await callModel(`${RULES}\n\nExisting customers: ${known}.${asked}${askedName}${onScreen}`, text);
   return { intent: toIntent(r.json), ms: r.ms, model: r.model };
 }
 
@@ -253,7 +267,7 @@ function toSplit(raw: any, total: number): Split | undefined {
 
 export function toKharchaIntent(raw: any): KharchaIntent {
   const kind: KharchaKind = KH_KINDS.includes(raw?.kind) ? raw.kind : "other";
-  if (kind === "add") {
+  if (kind === "add" || kind === "settle") {
     const items: KharchaItem[] = [];
     for (const e of Array.isArray(raw.items) ? raw.items : []) {
       const a = amount(e?.amount);

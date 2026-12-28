@@ -17,6 +17,10 @@ const T = {
     undo: "Remove", err: "Something went wrong", promiseCard: "Will pay by {d}", hideTalk: "Hide conversation",
     shopT: "Your shop", shopName: "Shop name", upi: "UPI ID for payments", upiHint: "Shown on statements so customers can pay you. Example: name@bank", upiBad: "That is not a UPI ID. It looks like name@bank.", save: "Save", saved: "Saved", csv: "Download as spreadsheet (CSV)", backup: "Download backup", restore: "Restore from backup", restored: "Khata restored", badFile: "That file is not a Voice Khata backup.", restoreAsk: "This replaces the {n} entries now in this khata.", replace: "Replace khata",
     where: "The khata is kept in this browser. Download a backup before clearing it or changing phones.", demoNote: "This is a made-up shop with made-up customers. Change anything you like.", reset: "Reset sample data", mine: "Start my own khata", demoOpen: "Open the demo shop",
+    tabShop: "Shop khata", tabMine: "My money", collectT: "to collect", askFirst: "Ask {name} first", showAll: "Show all {n}", showLess: "Show fewer", remindBtn: "Remind", entryBack: "Back", openShop: "Shop settings", today1: "Today", yday: "Yesterday", took: "Took", gave: "Paid", tapSay: "Say it, or tap one", greet: "Tell me what happened at the shop",
+    spentT: "spent in {month}", spentToday: "{amt} today.", pace: "About {amt} by month end at this week’s pace.", leftHand: "{left} left your hand. The rest is with friends.", friendsT: "With friends", owesYou: "Owes you", youOwe: "You owe", whereT: "Where it went", entriesT: "Entries", yourShare: "Your share {amt}", gaveBack: "{name} gave back", mineEmptyT: "Nothing spent yet", mineEmptyB: "Say it as it happens, like “chai 20, auto 50”. Split a bill with “Rahul ke saath dinner 1200, aadha mera”.",
+    triesMine: ["चाय बीस, ऑटो पचास", "राहुल के साथ डिनर बारह सौ, आधा मेरा", "राहुल ने छह सौ वापस दिए", "इस महीने कितना खर्च हुआ?"], triesOne: ["इसके खाते में दो सौ का आटा जोड़ दो", "इसने तीन सौ दिए", "ये शुक्रवार को देगा"],
+    cats: { khana: "Food", rashan: "Groceries", "doodh-sabzi": "Milk, vegetables", ghar: "Home", "bijli-paani": "Electricity, water", "phone-recharge": "Phone", safar: "Travel", dawai: "Medicine", padhai: "School", kapde: "Clothes", tyohar: "Festival", "udhaar-diya": "Lent", other: "Other", wapas: "Given back" },
     tries: ["आज किस से पैसे माँगूँ?", "रमेश का तीन सौ चालीस उधार लिखो", "मोहन ने पाँच सौ दिए", "अनिल ने कहा शुक्रवार को देगा"],
   },
   hi: {
@@ -36,6 +40,10 @@ const T = {
     undo: "हटाएँ", err: "कुछ गड़बड़ हुई", promiseCard: "{d} तक देंगे", hideTalk: "बातचीत छिपाएँ",
     shopT: "आपकी दुकान", shopName: "दुकान का नाम", upi: "पैसे लेने का UPI ID", upiHint: "ग्राहक के हिसाब में दिखेगा। जैसे: name@bank", upiBad: "यह UPI ID नहीं है। ऐसा होता है: name@bank", save: "सेव करें", saved: "सेव हो गया", csv: "स्प्रेडशीट (CSV) डाउनलोड करें", backup: "बैकअप डाउनलोड करें", restore: "बैकअप वापस लाएँ", restored: "खाता वापस आ गया", badFile: "यह Voice Khata का बैकअप नहीं है।", restoreAsk: "अभी की {n} एंट्री हट जाएँगी।", replace: "खाता बदलें",
     where: "खाता इसी ब्राउज़र में रहता है। फ़ोन बदलने से पहले बैकअप ले लें।", demoNote: "यह बनाई हुई दुकान है, ग्राहक भी बनाए हुए हैं। जो चाहें बदलकर देखें।", reset: "नमूना डेटा रीसेट करें", mine: "अपना खाता शुरू करें", demoOpen: "डेमो दुकान खोलें",
+    tabShop: "दुकान खाता", tabMine: "मेरा पैसा", collectT: "लेने हैं", askFirst: "पहले {name} से माँगें", showAll: "सब {n} देखें", showLess: "कम दिखाएँ", remindBtn: "याद दिलाएँ", entryBack: "वापस", openShop: "दुकान की सेटिंग", today1: "आज", yday: "कल", took: "लिया", gave: "दिया", tapSay: "बोलिए, या एक दबाइए", greet: "बताइए, दुकान पर क्या हुआ",
+    spentT: "{month} में खर्च", spentToday: "आज {amt}।", pace: "इस हफ्ते की रफ़्तार से महीने के अंत तक लगभग {amt}।", leftHand: "जेब से {left} गए। बाकी दोस्तों के पास है।", friendsT: "दोस्तों के साथ", owesYou: "से लेने हैं", youOwe: "को देने हैं", whereT: "कहाँ गया", entriesT: "एंट्री", yourShare: "आपका हिस्सा {amt}", gaveBack: "{name} ने लौटाए", mineEmptyT: "अभी कोई खर्च नहीं", mineEmptyB: "जैसे-जैसे खर्च हो, बोलते जाइए: “चाय बीस, ऑटो पचास”। बिल बाँटना हो तो: “राहुल के साथ डिनर बारह सौ, आधा मेरा”।",
+    triesMine: ["चाय बीस, ऑटो पचास", "राहुल के साथ डिनर बारह सौ, आधा मेरा", "राहुल ने छह सौ वापस दिए", "इस महीने कितना खर्च हुआ?"], triesOne: ["इसके खाते में दो सौ का आटा जोड़ दो", "इसने तीन सौ दिए", "ये शुक्रवार को देगा"],
+    cats: { khana: "खाना", rashan: "राशन", "doodh-sabzi": "दूध-सब्ज़ी", ghar: "घर", "bijli-paani": "बिजली-पानी", "phone-recharge": "फ़ोन", safar: "सफ़र", dawai: "दवाई", padhai: "पढ़ाई", kapde: "कपड़े", tyohar: "त्योहार", "udhaar-diya": "उधार दिया", other: "अन्य", wapas: "वापस मिला" },
     tries: ["आज किस से पैसे माँगूँ?", "रमेश का तीन सौ चालीस उधार लिखो", "मोहन ने पाँच सौ दिए", "अनिल ने कहा शुक्रवार को देगा"],
   },
 };
@@ -46,6 +54,7 @@ export const screenLang = () => ui;
 export function setScreenLang(l) { ui = T[l] ? l : "en"; localStorage.setItem(KEY, ui); }
 export const t = (key, vars = {}) => (typeof T[ui][key] === "string" ? T[ui][key].replace(/\{(\w+)\}/g, (_, k) => String(vars[k] ?? "")) : T[ui][key]);
 export const niceDate = (d) => new Date(d + "T00:00:00Z").toLocaleDateString(ui === "hi" ? "hi-IN" : "en-IN", { day: "numeric", month: "short", timeZone: "UTC" });
+export const monthName = (d) => new Date(d + "T00:00:00Z").toLocaleDateString(ui === "hi" ? "hi-IN" : "en-IN", { month: "long", timeZone: "UTC" });
 export function paintText(root = document) {
   document.documentElement.lang = ui;
   for (const n of root.querySelectorAll("[data-t]")) n.textContent = t(n.dataset.t);

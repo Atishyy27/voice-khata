@@ -1,7 +1,7 @@
 // None of these ten packs has been checked by a native speaker yet. hi-IN, en-IN and kn-IN were run end to end;
 // the other seven (ta, te, ml, mr, bn, gu, pa) need a native speaker's check before a judge or shopkeeper hears them.
 // The kh_* strings (kharcha household mode) are unreviewed in all ten packs and in the machine packs (packs.json).
-import { sayCollect } from "./collect-replies";
+import { sayCollect, sayFriends } from "./collect-replies";
 import type { KharchaReply, Reply } from "./types";
 import machinePacks from "./packs.json";
 
@@ -583,6 +583,9 @@ export function say(reply: Reply | KharchaReply, lang: string): string {
     case "promised":
     case "closed":
       return sayCollect(reply, lang, money);
+    case "kh_settled":
+    case "kh_owed":
+      return sayFriends(reply, lang, money);
     case "kh_added": {
       const lines = reply.items.map((it) =>
         it.with !== undefined && it.myShare !== undefined

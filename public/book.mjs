@@ -128,7 +128,7 @@ export function readStatement(text) {
 export function toCsv(entries) {
   // A leading = + - @ would run as a formula in a spreadsheet.
   const cell = (v) => { const s = String(v ?? ""); return `"${(/^[=+\-@\t\r]/.test(s) ? "'" + s : s).replace(/"/g, '""')}"`; };
-  const rows = [...entries].sort((a, b) => (a.date + a.at < b.date + b.at ? -1 : 1));
+  const rows = entries.filter((e) => e.book !== "kharcha").sort((a, b) => (a.date + a.at < b.date + b.at ? -1 : 1));
   return ["Date,Customer,Udhaar,Jama,Note,Words spoken"].concat(rows.map((e) =>
     [e.date, cell(e.name), e.direction === "payment" ? "" : e.amount, e.direction === "payment" ? e.amount : "", cell(e.note), cell(e.said)].join(","))).join("\r\n");
 }
@@ -137,8 +137,9 @@ export function readBackup(text) {
   try {
     const b = JSON.parse(text);
     const day = (d) => /^\d{4}-\d{2}-\d{2}$/.test(d);
-    const ok = (e) => e && ["id", "name", "nameKey", "at"].every((k) => typeof e[k] === "string" && e[k]) && day(e.date) &&
-      Number.isInteger(e.amount) && e.amount > 0 && (e.direction === "credit" || e.direction === "payment");
+    const has = (e, keys) => keys.every((k) => typeof e[k] === "string" && e[k]);
+    const ok = (e) => e && has(e, ["id", "at"]) && day(e.date) && Number.isInteger(e.amount) && e.amount > 0 &&
+      (e.book === "kharcha" ? has(e, ["item", "category"]) : has(e, ["name", "nameKey"]) && (e.direction === "credit" || e.direction === "payment"));
     if (b.app !== "voice-khata" || !Array.isArray(b.entries) || !b.entries.every(ok)) return null;
     return { entries: b.entries, meta: (Array.isArray(b.meta) ? b.meta : []).filter((m) => m && typeof m.nameKey === "string") };
   } catch {

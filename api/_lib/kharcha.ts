@@ -1,4 +1,5 @@
 import { dateFromOffset } from "./ledger";
+import { consumed, friends, isBack, personKey } from "./paisa";
 import type { Expense, KharchaIntent, KharchaItem, KharchaOp, KharchaReply } from "./types";
 
 export const CATEGORIES = [
@@ -24,7 +25,7 @@ export interface KharchaResult {
 }
 
 // What the shopkeeper's family actually spent: the other person's share of a split is not counted.
-const mine = (e: Expense) => e.split?.myShare ?? e.amount;
+const mine = consumed;
 const sumMine = (es: Expense[]) => es.reduce((s, e) => s + mine(e), 0);
 
 function make(item: KharchaItem, ctx: KharchaCtx): Expense {
@@ -65,6 +66,17 @@ function add(state: KharchaState, intent: KharchaIntent, ctx: KharchaCtx): Kharc
   };
 }
 
+// A friend paid back their part of a split: the debt goes down, and nothing is added to spending.
+function settle(state: KharchaState, intent: KharchaIntent, ctx: KharchaCtx): KharchaResult {
+  const it = intent.items?.[0];
+  if (!it?.split) return help(state);
+  const known = friends(state.expenses).find((f) => f.key === personKey(it.split!.with));
+  const entry: Expense = { ...make(it, ctx), category: "wapas", split: { with: known?.name ?? it.split.with, myShare: 0 } };
+  const expenses = [...state.expenses, entry];
+  const owes = friends(expenses).find((f) => f.key === personKey(entry.split!.with))?.owes ?? 0;
+  return { ops: [{ op: "add", entry }], reply: { key: "kh_settled", name: entry.split!.with, amount: entry.amount, owes }, state: { expenses, lastIds: [entry.id] } };
+}
+
 function correct(state: KharchaState, intent: KharchaIntent, ctx: KharchaCtx): KharchaResult {
   const id = state.lastIds[state.lastIds.length - 1];
   const target = state.expenses.find((e) => e.id === id);
@@ -99,14 +111,18 @@ export function applyKharcha(state: KharchaState, intent: KharchaIntent, ctx: Kh
   switch (intent.kind) {
     case "add":
       return add(state, intent, ctx);
+    case "settle":
+      return settle(state, intent, ctx);
+    case "query_owed":
+      return { ops: [], reply: { key: "kh_owed", items: friends(state.expenses).filter((f) => f.owes > 0).slice(0, 3) }, state };
     case "correct":
       return correct(state, intent, ctx);
     case "query_today": {
-      const today = state.expenses.filter((e) => e.date === ctx.today);
+      const today = state.expenses.filter((e) => e.date === ctx.today && !isBack(e));
       return { ops: [], reply: { key: "kh_today", amount: sumMine(today), count: today.length }, state };
     }
     case "query_month": {
-      const monthly = state.expenses.filter((e) => e.date.startsWith(month));
+      const monthly = state.expenses.filter((e) => e.date.startsWith(month) && !isBack(e));
       return { ops: [], reply: { key: "kh_month", amount: sumMine(monthly), count: monthly.length }, state };
     }
     case "query_category": {

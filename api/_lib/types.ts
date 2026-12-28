@@ -30,7 +30,7 @@ export interface Expense {
   split?: Split;
 }
 
-export type KharchaKind = "add" | "correct" | "query_today" | "query_month" | "query_category" | "other";
+export type KharchaKind = "add" | "correct" | "settle" | "query_owed" | "query_today" | "query_month" | "query_category" | "other";
 
 export interface KharchaItem {
   item: string;
@@ -56,6 +56,8 @@ export type KharchaReply =
   | { key: "kh_today"; amount: number; count: number }
   | { key: "kh_month"; amount: number; count: number }
   | { key: "kh_category"; category: string; amount: number }
+  | { key: "kh_settled"; name: string; amount: number; owes: number }
+  | { key: "kh_owed"; items: { name: string; owes: number }[] }
   | { key: "kh_nothing" }
   | { key: "kh_help" };
 

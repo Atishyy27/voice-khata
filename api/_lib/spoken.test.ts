@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { chosenCustomer, onlySaidNames, saidName, skeleton } from "./spoken";
+import { forOpen } from "./session";
 import type { Entry } from "./types";
 
 const c = (name: string): Entry => ({ id: name, name, nameKey: name.toLowerCase(), amount: 1, direction: "credit", date: "2026-12-20", at: "x" });
@@ -29,6 +30,16 @@ describe("names the shopkeeper did not say", () => {
     expect(q.nameKey).toBe("ramesh");
     const r = { kind: "remove_last" as const };
     expect(onlySaidNames(two, r, "हटा दो")).toBe(r);
+  });
+});
+
+describe("the khata open on the page", () => {
+  const mohan = { name: "Mohan Verma", nameKey: "mohan verma" };
+  const e = (nameKey: string) => ({ name: nameKey, nameKey, amount: 340, direction: "credit" as const, dayOffset: 0 });
+  it("takes an entry with no name, and never one with a name", () => {
+    expect(forOpen({ kind: "add", entries: [e("")] }, mohan).entries![0].nameKey).toBe("mohan verma");
+    expect(forOpen({ kind: "add", entries: [e("sita")] }, mohan).entries![0].nameKey).toBe("sita");
+    expect(forOpen({ kind: "add", entries: [e("")] }).entries![0].nameKey).toBe("");
   });
 });
 

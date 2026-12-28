@@ -75,9 +75,9 @@ describe("sharing", () => {
   });
 });
 
-it("the server copy matches the browser file", () => {
-  const src = readFileSync("public/book.mjs", "utf8").replace(/\r\n/g, "\n");
+it.each(["book", "paisa"])("the server copy of %s matches the browser file", (name) => {
+  const src = readFileSync(`public/${name}.mjs`, "utf8").replace(/\r\n/g, "\n");
   const { outputText } = ts.transpileModule(src, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } });
-  const copy = readFileSync("api/_lib/book.js", "utf8").replace(/\r\n/g, "\n");
+  const copy = readFileSync(`api/_lib/${name}.js`, "utf8").replace(/\r\n/g, "\n");
   expect(copy.slice(copy.indexOf("\n") + 1)).toBe(outputText.replace(/\r\n/g, "\n"));
 });

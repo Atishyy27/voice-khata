@@ -1,3 +1,4 @@
+import { keyOrder, keysOf, restKey } from "./keys";
 import { langInfo, viaLocale } from "./languages";
 import { SarvamStt, SarvamTts, sttCode, ttsCode } from "./sarvam";
 import { spokenText } from "./sister";
@@ -6,13 +7,14 @@ import { TtsSocket } from "./tts";
 
 // Sarvam first, Gnani as the fallback, for hearing and for speaking. Either key alone is enough to run.
 export type Provider = "sarvam" | "gnani";
-const sarvamKey = () => process.env.SARVAM_API_KEY ?? "";
-const gnaniKey = () => process.env.GNANI_API_KEY ?? "";
+const sarvamKey = () => keysOf("SARVAM")[0] ?? "";
+const gnaniKey = () => keysOf("GNANI")[0] ?? "";
 export const voiceReady = () => Boolean(sarvamKey() || gnaniKey());
 
 export class Ears {
   provider: Provider = sarvamKey() ? "sarvam" : "gnani";
   private live: SarvamStt | SttStream;
+  private keys = keyOrder("SARVAM");
 
   constructor(private lang: string, private names: string[], private events: SttEvents) {
     this.live = this.make();
@@ -21,7 +23,7 @@ export class Ears {
   private make() {
     const via = viaLocale(this.lang);
     return this.provider === "sarvam"
-      ? new SarvamStt(sarvamKey(), sttCode(this.lang, via), this.names, this.events)
+      ? new SarvamStt(this.keys[0], sttCode(this.lang, via), this.names, this.events)
       : new SttStream(gnaniKey(), via, this.names, this.events);
   }
 
@@ -29,10 +31,19 @@ export class Ears {
     return this.live.isOpen;
   }
 
-  async open() {
+  async open(): Promise<void> {
     try {
       await this.live.open();
     } catch (e) {
+      if (this.provider === "sarvam") {
+        restKey(this.keys[0]);
+        if (this.keys.length > 1) {
+          this.keys.shift();
+          this.live.close();
+          this.live = this.make();
+          return this.open();
+        }
+      }
       if (this.provider === "gnani" || !gnaniKey()) throw e;
       this.events.onError(`sarvam: ${(e as Error).message}; using gnani`);
       this.live.close();
@@ -58,14 +69,26 @@ export class Ears {
 
 export class Mouth {
   provider: Provider = sarvamKey() ? "sarvam" : "gnani";
-  private sarvam = sarvamKey() ? new SarvamTts(sarvamKey()) : null;
+  private keys = keyOrder("SARVAM");
+  private sarvam = this.keys.length ? new SarvamTts(this.keys[0]) : null;
   private gnani = gnaniKey() ? new TtsSocket(gnaniKey()) : null;
 
-  async warm() {
+  // Moves to the next key. false = this was the last one.
+  private nextKey(): boolean {
+    restKey(this.keys[0]);
+    if (this.keys.length < 2) return false;
+    this.keys.shift();
+    this.sarvam?.close();
+    this.sarvam = new SarvamTts(this.keys[0]);
+    return true;
+  }
+
+  async warm(): Promise<void> {
     if (this.sarvam) {
       try {
         return await this.sarvam.warm();
       } catch (e) {
+        if (this.nextKey()) return this.warm();
         if (!this.gnani) throw e;
       }
     }
@@ -86,7 +109,9 @@ export class Mouth {
         });
         return;
       } catch (e) {
-        if (heard || !this.gnani || (e as Error).message === "cancelled") throw e;
+        if (heard || (e as Error).message === "cancelled") throw e;
+        if (this.nextKey()) return this.speak(text, lang, onAudio);
+        if (!this.gnani) throw e;
         console.error(JSON.stringify({ ev: "tts_fallback", message: (e as Error).message }));
       }
     }

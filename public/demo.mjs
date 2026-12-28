@@ -25,6 +25,9 @@ const PEOPLE = [
   ["Vikas Meena", "hi-IN", "c16:410:बीड़ी, माचिस"],
   ["Shanti Bai", "hi-IN", "c50:380:राशन|p26:100|p0:100"],
 ];
+// The shopkeeper's own spending. "days ago:amount:item:category[:friend:my share]"; wapas = a friend paid back.
+const SPENT = "0:40:चाय, समोसा:khana|0:120:सब्ज़ी:doodh-sabzi|1:60:ऑटो:safar|1:350:दवाई:dawai|2:1200:ढाबे पर खाना:khana:Rahul:600|3:299:फ़ोन रिचार्ज:phone-recharge|4:180:दूध, दही:doodh-sabzi|5:500:पेट्रोल:safar|6:90:चाय, बिस्कुट:khana|8:1450:बिजली का बिल:bijli-paani|10:800:स्कूल की कॉपी:padhai|12:900:सिनेमा:other:Amit:300|13:300:लौटाए:wapas:Amit:0|15:640:आटा, तेल:rashan|18:750:स्वेटर:kapde|21:220:सब्ज़ी:doodh-sabzi";
+
 export const DEMO_SHOP = { name: "Gupta Kirana Store", upi: "", demo: true };
 const day = (today, ago) => new Date(Date.parse(today + "T00:00:00Z") - ago * 86400000).toISOString().slice(0, 10);
 
@@ -46,6 +49,15 @@ export function demoShop(today) {
         ...(note ? { note } : {}),
       });
     }
+  }
+  for (const part of SPENT.split("|")) {
+    const [ago, amount, item, category, friend, share] = part.split(":");
+    const date = day(today, Number(ago));
+    const n = entries.length;
+    entries.push({
+      id: `demo-${n + 1}`, book: "kharcha", item, category, amount: Number(amount), date, at: `${date}T0${3 + (n % 3)}:${10 + (n % 49)}:00.000Z`,
+      ...(friend ? { split: { with: friend, myShare: Number(share) } } : {}),
+    });
   }
   const promise = (key, made, due, said) => { meta[key].promise = { on: day(today, made), date: day(today, due), said }; };
   promise("anil yadav", 9, 1, "अनिल ने कहा अगले हफ्ते दे दूँगा");
