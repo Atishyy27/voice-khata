@@ -933,7 +933,10 @@ function paintAll() {
 
 setStatus(t("connecting"));
 const first = location.hash.slice(1);
+// The judges' page opens one of these by number. A link can never carry words of its own, and only the sample shop obeys.
+const TRY = ["मोहन को पाँच सौ का उधार दूँ?", "कल पाँच हज़ार चाहिए, किससे माँगूँ?", "रमेश का नब्बे उधार लिखो", "सीता को दो किलो चीनी, पैंतालीस रुपये किलो, परसों देगी", "अनिल को याद दिलाओ"];
+const tryLine = isDemo ? TRY[Number(new URLSearchParams(location.search).get("try")) - 1] : undefined;
 const wantTour = new URLSearchParams(location.search).has("tour");
-paintAll().then(() => setTab(TABS.includes(first) ? first : "today", false)).then(() => { if (isDemo && (wantTour || !tourSeen())) tour.play(); });
+paintAll().then(() => setTab(TABS.includes(first) ? first : "today", false)).then(() => { if (tryLine) { document.body.classList.add("talking"); sendText(tryLine); window.history.replaceState(window.history.state, "", "/app?shop=demo"); } else if (isDemo && (wantTour || !tourSeen())) tour.play(); });
 log("page_load", { standalone: matchMedia("(display-mode: standalone)").matches, w: innerWidth });
 pickLang(lang);

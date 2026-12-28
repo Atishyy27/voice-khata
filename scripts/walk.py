@@ -78,7 +78,8 @@ with sync_playwright() as pw:
         m.click("#customers .bar2 .pill"); m.wait_for_selector("#entries .w-entries .row"); m.wait_for_timeout(900); shot(m, "entries-390"); audit(m, "entries 390"); print("form wrote:", m.locator("#entries .row").first.inner_text().replace("\\n", " "))
         m.locator("#entries .row").first.click(); m.wait_for_selector("#form .danger"); m.click("#form .danger"); m.wait_for_timeout(900); print("form removed, first is now:", m.locator("#entries .row").first.inner_text().replace("\\n", " ")); m.keyboard.press("Escape")
         n = page(390, 844); n.goto(base + "/app"); n.wait_for_selector(".w-setup"); ready(n); n.wait_for_timeout(600); shot(n, "setup1-390"); audit(n, "setup 390"); n.fill(".w-setup input", "Sharma Store"); n.click(".w-setup .main"); n.wait_for_selector(".w-setup .lgrid"); n.wait_for_timeout(600); shot(n, "setup2-390"); n.click(".w-setup .main"); n.wait_for_selector(".w-scan"); n.wait_for_timeout(600); shot(n, "setup3-390"); audit(n, "setup3 390"); n.close()
-        for pg in ("how", "privacy"): m.goto(base + "/" + pg); m.wait_for_timeout(1200); shot(m, pg + "-390", full_page=True); audit(m, pg + " 390")
+        for pg in ("how", "privacy", "judges"): m.goto(base + "/" + pg); m.wait_for_timeout(1200); shot(m, pg + "-390", full_page=True); audit(m, pg + " 390")
+        for k in (1, 3): m.goto(f"{B}&try={k}"); until(m, "() => { const r = document.querySelector('.turn .bubble.bot > div:first-child'); return r && r.textContent.length > 3 }"); m.wait_for_timeout(700); shot(m, f"try{k}-390"); print("judge press", k, "=>", m.locator(".bubble.bot > div:first-child").first.inner_text(), "| cards", m.locator(".turn .ecard, .turn .card").count())
         m.goto(st); m.wait_for_selector(".khata"); shot(m, "statement-390"); audit(m, "statement 390")
     # The first minute, played for real on a phone and on a laptop.
     for w, h in [s for s in ((390, 844), (1440, 900)) if PART in ("", f"tour{s[0]}")]:

@@ -29,7 +29,12 @@ if (!s) {
   if (s.before) add("पहले का बाकी", s.before);
   for (const [d, n, said] of s.rows) add(day(d), n, said);
   table.append(thead, body);
-  root.append(table, el("p", "small", `कुछ गलत लगे तो ${shop} से पूछें। Something wrong? Ask the shop.`), el("p", "small", "This statement is inside the link itself. It is not stored on any server."));
+  // The customer agrees, or says what is off, in their own WhatsApp. Nothing is sent or stored by us.
+  const say = (cls, label, text) => { const a = el("a", cls, label); a.href = "https://wa.me/?text=" + encodeURIComponent(text); a.target = "_blank"; a.rel = "noopener"; return a; };
+  const asof = `${day(s.on)} तक का हिसाब, ${money(s.balance)}`;
+  const agree = el("div", "agree");
+  agree.append(el("h2", "", "क्या यह हिसाब सही है?"), say("pill yes", "हाँ, सही है", `${shop}: ${asof}। मैंने देख लिया, सही है। ${s.name}`), say("pill", "कुछ गलत है", `${shop}: ${asof}। इसमें कुछ गलत लग रहा है: `), el("p", "small", "Is this right? Your answer opens in WhatsApp, and you choose to send it to the shop."));
+  root.append(table, agree, el("p", "small", `कुछ गलत लगे तो ${shop} से पूछें। Something wrong? Ask the shop.`), el("p", "small", "This statement is inside the link itself. It is not stored on any server."));
   document.title = `${shop}: ${s.name}`;
 }
 addEventListener("hashchange", () => location.reload());

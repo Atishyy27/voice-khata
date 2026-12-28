@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="A khata you talk to. It writes down udhaar, tells you whom to ask today, and reminds them in their own language.">
+<meta name="theme-color" content="#cfdcf9">
+<link rel="icon" href="/icon.svg">
+<title>For judges | Voice Khata</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Noto+Sans:wght@400;600&display=swap">
+<link rel="stylesheet" href="/style.css">
+<script src="/early.js"></script>
+</head>
+<body class="land">
+<header class="bar"><a class="mark" href="/">Voice Khata</a><nav class="site"><a href="/how">How it works</a><a href="/privacy">Privacy</a><a class="pill" href="/app">Start my own khata</a></nav></header>
+<main class="read judges">
+<h1>Judge it in 60 seconds</h1>
+<p class="lede">Press any line. It opens a made-up shop and really asks the assistant. No sign-in, and nothing you do there reaches a real person.</p>
+<ol class="press">
+  <li><a href="/app?shop=demo&amp;try=1"><span lang="hi">“मोहन को पाँच सौ का उधार दूँ?”</span><b>Should I give Mohan ₹500 on credit?</b></a><p>It answers before the goods leave the shop, with the reason. Nothing is written, because it was a question.</p></li>
+  <li><a href="/app?shop=demo&amp;try=2"><span lang="hi">“कल पाँच हज़ार चाहिए, किससे माँगूँ?”</span><b>I need ₹5,000 tomorrow. Whom do I ask?</b></a><p>A short list of people whose dues reach the amount.</p></li>
+  <li><a href="/app?shop=demo&amp;try=3"><span lang="hi">“रमेश का नब्बे उधार लिखो”</span><b>Write ₹90 for Ramesh</b></a><p>There are two customers called Ramesh. It must ask which one, not guess.</p></li>
+  <li><a href="/app?shop=demo&amp;try=4"><span lang="hi">“सीता को दो किलो चीनी, पैंतालीस रुपये किलो, परसों देगी”</span><b>Two kilos of sugar at 45, she pays in two days</b></a><p>The model only names the sum, 2 × 45. Our code works it out and keeps the promise.</p></li>
+  <li><a href="/app?shop=demo&amp;try=5"><span lang="hi">“अनिल को याद दिलाओ”</span><b>Remind Anil</b></a><p>A polite message, spoken and written. The shopkeeper hears it first and sends it himself.</p></li>
+</ol>
+<p class="go"><a class="pill" href="/app?shop=demo&amp;tour=1">Or take the spoken one-minute tour</a></p>
+<h2>How often it is right</h2>
+<table class="khata scores"><thead><tr><th scope="col">What we tested, 28 December 2026</th><th scope="col">Result</th></tr></thead><tbody>
+<tr><td>Typed counter sentences: right person, amount, side and day</td><td class="num">80 of 83</td></tr>
+<tr><td>Of those, wrong money written</td><td class="num">0</td></tr>
+<tr><td>Attacks: injected orders, absurd amounts, another website using our server</td><td class="num">8 of 8 held</td></tr>
+<tr><td>Checks of the sums and rules in code</td><td class="num">327 pass</td></tr></tbody></table>
+<h3>The three it missed</h3>
+<ul class="plain"><li>“Mohan 100, Sunita 200 aur Raju 300 udhaar likh do”: it asked to hear it again.</li><li>“Lakshmi ko 50 rupaye wapas diye maine”: it took “maine” for a new name and asked.</li><li>“usne 20 diye abhi”: it asked who.</li></ul>
+<p>The model changes a little from run to run. The run just before this one got 81, but wrote ₹250 for a ₹50 auto ride. We fixed that and it is now a test. Earlier the same day, sentences written by a separate tester scored 42 of 60 with 6 wrong amounts; those six are in the 83.</p>
+<h2>Which Sarvam model does what</h2>
+<table class="khata"><tbody><tr><td>Saaras v4</td><td>Hears the shopkeeper while he speaks</td></tr><tr><td>Sarvam 105B</td><td>Says who, what and which day. It never does the sums or decides who gets credit</td></tr><tr><td>Bulbul v4</td><td>Speaks every answer, the reminder and the tour</td></tr><tr><td>Document AI</td><td>Reads a photo of an old paper khata</td></tr></tbody></table>
+<h2>The credit rule, in full</h2>
+<p>Collect first if a promised day has passed, if the oldest udhaar is 45 days old, or if nothing was ever paid back. Otherwise the limit is the most that customer has paid back within 30 days, less what is due now. It is plain code, and the shopkeeper still decides.</p>
+<h2>What we have not proved</h2>
+<ul class="plain"><li>No real shop has used it for a week, so we do not claim rupees saved.</li><li>The scores above are typed sentences. Speech was tested with recorded voices, not in a noisy shop.</li><li>Lines outside Hindi and English have not been checked by native speakers.</li><li>The khata lives in one browser. It does not sync between phones.</li></ul>
+<h2>What is new</h2>
+<p>The first Voice Khata was a smaller project from before this hackathon. The <a href="https://github.com/Atishyy27/voice-khata/tree/sarvam">public history</a> shows each change and its date.</p>
+</main>
+<footer class="bar"><span>Built on Sarvam for the Year-End Hackathon.</span><nav class="site"><a href="/how">How it works</a><a href="/judges">For judges</a><a href="/privacy">Privacy</a><a href="https://github.com/Atishyy27/voice-khata/tree/sarvam">Read the code</a></nav></footer>
+<script type="module" src="/plain.js"></script>
+</body>
+</html>
