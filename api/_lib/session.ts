@@ -154,7 +154,13 @@ export function directions(intent: Intent, text: string): Intent {
 }
 
 // What the sentence plainly means wins over how the model filed it, wherever money would land on the wrong person.
+const HALF_SAID = /(^|\s)(aadh[aei]|adha|half)(\s|$)|आध[ािेी]|अर्ध|సగం|ಅರ್ಧ|பாதி|অর্ধেক|અડધ|ਅੱਧ|പകുതി|ଅଧା/i;
+const TODAY_SAID = /(^|\s)(aaj|today|tonight|abhi)(\s|$)|आज|अभी|ఈ ?రోజు|ಇಂದು|ಇವತ್ತು|இன்று|আজ|આજ|ਅੱਜ|ഇന്ന്|ଆଜି/i;
 export function plainSense(intent: Intent, text: string, state: SessionState): Intent {
+  // Half is half, whether or not the model says so: twice it cleared a whole khata for "aadha paisa".
+  if (intent.kind === "settle" && HALF_SAID.test(text)) return { ...intent, part: 0.5 };
+  // A promise for today that nobody spoke of.
+  if (intent.kind === "add" && intent.due?.inDays === 0 && !TODAY_SAID.test(text)) return plainSense({ ...intent, due: undefined }, text, state);
   const last = state.entries.find((e) => e.id === state.lastIds[state.lastIds.length - 1]);
   // "galat, Ghanshyam tha": no amount said and a person who is not on the last entry, so the last entry was theirs.
   if (intent.kind === "correct" && last && !extractAmounts(text).length) {

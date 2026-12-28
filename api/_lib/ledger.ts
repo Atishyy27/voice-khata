@@ -427,6 +427,25 @@ export function yesNo(text: string): boolean | null {
   return yes === no ? null : yes;
 }
 
+// "New customer Ravi?" is answered in many ways: "haan naya grahak banao", "Ravi", "new customer Ravi", "add him". A visitor
+// on 28 Dec 2026 was asked five times before one of them was understood. Anything with a no, an amount or somebody else in it is not a yes.
+const NEW = new Set(
+  ("naya nayi naye grahak customer new add him her them jodo jod do de dijiye please rakho likho likh hai ka ki ko " +
+    "नया नयी नई नए ग्राहक कस्टमर जोड़ो जोड़ दो दे दीजिए रखो लिखो लिख है का की को एड ऐड हूँ हम्म नवीन नवा नवीन जोडा " +
+    "కొత్త కస్టమర్ కస్టమర్ని యాడ్ చేయి చేయండి చేర్చు చేర్చండి ఆ హా ఊ పేరు " +
+    "ಹೊಸ ಗ್ರಾಹಕ ಕಸ್ಟಮರ್ ಸೇರಿಸಿ ಸೇರಿಸು ಹಾ புதிய வாடிக்கையாளர் கஸ்டமர் சேர் சேர்க்கவும் ஆமா പുതിയ കസ്റ്റമർ ചേർക്കൂ " +
+    "নতুন গ্রাহক কাস্টমার যোগ করুন করো નવો ગ્રાહક ઉમેરો ਨਵਾਂ ਗਾਹਕ ਜੋੜੋ ନୂଆ ଗ୍ରାହକ").split(" "),
+);
+function confirmsNew(text: string, pending: NonNullable<SessionState["pending"]>, entries: Entry[]): boolean {
+  const toks = normKey(text).split(" ").filter(Boolean);
+  if (!toks.length || toks.length > 8 || extractAmount(text) !== null || toks.some((t) => NO.has(t))) return false;
+  const asked = (pending.intent.entries ?? []).flatMap((e) => normKey(`${e.name} ${e.nameKey}`).split(" ")).filter(Boolean);
+  const rest = toks.filter((t) => !YES.has(t) && !NEW.has(t) && !asked.some((a) => tokenMatches(a, t)));
+  if (rest.some((t) => matchCustomers(entries, t).length > 0)) return false; // "haan, Sita Devi": the entry is hers
+  const plain = toks.some((t) => YES.has(t)) || toks.some((t) => asked.some((a) => tokenMatches(a, t)));
+  return rest.length === 0 && (plain || toks.some((t) => NEW.has(t)));
+}
+
 // A short reply to a held question (new customer? how much?) is read here, without asking the LLM. null = not for us.
 export function answerPending(state: SessionState, text: string, ctx: Ctx): TurnResult | null {
   const pending = state.pending;
@@ -442,7 +461,7 @@ export function answerPending(state: SessionState, text: string, ctx: Ctx): Turn
     const filled = entries.map((p, i) => (i === at ? { ...p, amount: heard } : p));
     return runAdd(cleared, { ...pending.intent, entries: filled }, ctx);
   }
-  const said = yesNo(text);
+  const said = yesNo(text) === false ? false : confirmsNew(text, pending, state.entries) ? true : null; // "haan, Sita" is not a yes to Ravi
   if (said === null) return null;
   if (!said) return { ops: [], reply: { key: "cancelled" }, state: cleared };
   return runAdd(cleared, pending.intent, ctx, undefined, true);
@@ -462,7 +481,10 @@ export function asAnswer(state: SessionState, intent: Intent, text: string): Int
 export function applyIntent(state: SessionState, intent: Intent, ctx: Ctx): TurnResult {
   switch (intent.kind) {
     case "add": {
-      const r = runAdd(state, intent, ctx);
+      // The same sentence said again while "new customer?" is open is a yes, not a second question.
+      const held = state.pending?.ask === "new_customer" ? state.pending.intent.entries ?? [] : [], now = intent.entries ?? [];
+      const again = held.length > 0 && held.length === now.length && held.every((h, i) => h.amount === now[i].amount && h.direction === now[i].direction && tokenMatches(normKey(h.nameKey).split(" ")[0], normKey(now[i].nameKey).split(" ")[0]));
+      const r = again ? runAdd(withState(state, { pending: undefined }), state.pending!.intent, ctx, undefined, true) : runAdd(state, intent, ctx);
       return r.state.pending ? r : { ...r, state: { ...r.state, pending: undefined } };
     }
     case "correct":

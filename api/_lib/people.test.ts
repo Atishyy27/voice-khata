@@ -160,3 +160,36 @@ describe("what the counter really says", () => {
     expect(applyIntent(start, { kind: "rename", nameKey: "mohan", to: "Mohan Lal" }, ctx).ops).toHaveLength(1);
   });
 });
+
+describe("yes to a new customer, the way people really say it", () => {
+  const old = [{ id: "z1", name: "Sita Devi", nameKey: "sita devi", amount: 50, direction: "credit" as const, date: "2026-12-20", at: "2026-12-20T10:00:00Z" }];
+  const c = { today: "2026-12-28", now: "2026-12-28T10:00:00Z", newId: () => "n" + Math.random() };
+  const held = (name: string, nameKey: string) => applyIntent({ entries: old, lastIds: [] }, { kind: "add", entries: [{ name, nameKey, amount: 200, direction: "credit", dayOffset: 0 }] }, c).state;
+  it("writes once", () => {
+    for (const [name, says] of [["रवि", ["हाँ", "हाँ नया ग्राहक बनाओ", "हाँ रवि नया ग्राहक है", "रवि", "जोड़ दो", "नया ग्राहक"]], ["రవి", ["అవును", "ఆ", "యాడ్ చేయి", "కొత్త కస్టమర్ రవి", "రవి", "అవును కొత్త కస్టమర్"]], ["Ravi", ["yes new customer Ravi", "add him", "Ravi", "yes add him please"]]] as [string, string[]][])
+      for (const t of says) {
+        const s = held(name, "ravi");
+        expect(s.pending?.ask, t).toBe("new_customer");
+        const r = answerPending(s, t, c);
+        expect(r?.ops.length, `${name}: ${t}`).toBe(1);
+      }
+  });
+  it("is not fooled by a no, another person or a number", () => {
+    for (const t of ["नहीं", "नहीं रवि नहीं"]) expect(answerPending(held("रवि", "ravi"), t, c)?.ops ?? []).toEqual([]);
+    for (const t of ["Sita Devi", "haan Sita", "रवि तीन सौ", "हाँ राजू", "मोहन का हिसाब दिखाओ"]) expect(answerPending(held("रवि", "ravi"), t, c), t).toBeNull();
+  });
+  it("the same sentence again is a yes, a new amount is not", () => {
+    const again = (amount: number) => applyIntent(held("रवि", "ravi"), { kind: "add", entries: [{ name: "रवि", nameKey: "ravi", amount, direction: "credit", dayOffset: 0 }] }, c);
+    expect(again(200).ops.length).toBe(1);
+    expect(again(300).ops.length).toBe(0);
+  });
+});
+
+it("half is half, and a day nobody said is not a promise", () => {
+  const st: SessionState = { entries: [], lastIds: [] };
+  for (const t of ["Mohan ne aadha paisa de diya", "मोहन ने आधे पैसे दे दिए", "Mohan paid half"]) expect(plainSense({ kind: "settle", name: "Mohan", nameKey: "mohan" }, t, st).part, t).toBe(0.5);
+  expect(plainSense({ kind: "settle", name: "Mohan", nameKey: "mohan" }, "Mohan ne sab chukta kar diya", st).part).toBeUndefined();
+  const add = { kind: "add" as const, due: { inDays: 0 }, entries: [{ name: "Sita", nameKey: "sita", amount: 175, direction: "credit" as const, dayOffset: 0 }] };
+  expect(plainSense(add, "Sita ko pauna do sau ka udhaar", st).due).toBeUndefined();
+  expect(plainSense(add, "Sita ko 175 udhaar, aaj hi degi", st).due).toEqual({ inDays: 0 });
+});
