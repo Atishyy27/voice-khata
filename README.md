@@ -1,11 +1,13 @@
 # Voice Khata
 
-A khata a kirana shopkeeper talks to, that helps get the money back. Say "Ramesh ka 340 udhaar" and it is written down.
-Ask "aaj kis se paise maangu?" and it names whom to ask today, and why. Pick one, hear a polite reminder in their language,
-and send it on WhatsApp with a link to their full hisaab.
+**21 people owe Guptaji money. He remembers three.**
 
-**Try it:** https://khata-bolo.vercel.app, then **Open the demo shop**. No sign-up, no key. The demo shop is made up:
-24 customers and 60 days of udhaar. No microphone? Tap one of the example sentences, or type.
+Voice Khata is a khata a small shopkeeper talks to. He taps once and says "Mohan ka teen sau chalis udhaar", and it is
+written. Before giving more he asks "Mohan ko paanch sau aur doon?" and it answers: not yet, collect the old ₹2,600 first,
+it is 58 days old. Then it writes a polite reminder in Mohan's language, and he sends it.
+
+**Try it in 60 seconds:** https://khata-bolo.vercel.app/judges has five lines to press. No sign-up, no key. The shop is made
+up: 24 customers and 60 days of udhaar. No microphone? Tap a line, or type.
 
 Sarvam Year-End Hackathon, track: **Save More Money**. A small shop loses money when udhaar is forgotten, disputed or
 too awkward to ask for. Voice Khata writes it down, keeps the proof, and asks politely.
@@ -32,6 +34,13 @@ India Runs on Voice. The ledger rules and the hold-to-talk turn come from that v
 | An assistant that runs the whole app from any page: "reports dikhao", "Mohan ko yaad dilao", "chai 20" | `appAct` in `public/app.js` |
 | Who pays late, what is likely to come in, what has changed: engines from Paisa | `public/engines.mjs` |
 | Settle in full, fix or delete a named entry, quantity times rate, halve a shared bill | `api/_lib/ledger.ts`, `api/_lib/numbers.ts` |
+| **"Should I give him more?"**: yes, up to an amount, or collect first, with the reason. Plain code decides, not the model | `advise` in `public/book.mjs` |
+| **"I need 5,000 tomorrow, whom do I ask?"**: a short list whose dues reach it | `reach` in `public/book.mjs` |
+| One tap to speak; it stops by itself when he does | `latch` in `public/app.js` |
+| "Five hundred, no no, four hundred" in one breath: only the last amount counts | `changedHisMind` in `api/_lib/spoken.ts` |
+| A spoken first minute that points at what to press, and still works with the mic blocked | `public/first.js` |
+| The customer can answer the statement: right, or something is wrong | `public/statement.js` |
+| A page for judges, with what it gets wrong | `public/judges.html` |
 | New screens for phone and laptop, demo shop, spreadsheet, backup and restore | `public/` |
 | A payment reminder spoken in the customer's language, 11 languages | `api/_lib/reminder.ts` |
 | A guard so silence can never become an entry | `SILENCE_RMS` in `api/_lib/sarvam.ts` |
@@ -45,6 +54,8 @@ India Runs on Voice. The ledger rules and the hold-to-talk turn come from that v
 | नहीं, चार सौ तीस | fixes the entry it just wrote to ₹430 |
 | Ramesh Sharma का total कितना है? | says his balance |
 | अनिल का पाँच सौ उधार, कल दो सौ दिया था | two entries: ₹500 udhaar today, ₹200 paid yesterday |
+| मोहन को पाँच सौ का उधार दूँ? | answers with the reason, and writes nothing, because it was a question |
+| कल पाँच हज़ार चाहिए, किससे माँगूँ? | names the people whose dues reach ₹5,000 |
 | आज किस से पैसे माँगूँ? | names up to three people, a missed promise first, then the most money for the longest time |
 | सीता को सौ का उधार, परसों देगी | writes ₹100 and the promised day from one sentence |
 | **Close the day** | speaks what went out, what came back, and whom to ask first tomorrow |
@@ -59,6 +70,11 @@ promised day has come, or if their udhaar is 15 days old or more. The list is or
 comes back to the list within 3 days of being asked. The page and the voice use the same file, `public/book.mjs`, so they
 cannot give different answers.
 
+## How it decides whether to give more
+
+Collect first if a promised day has passed, if the oldest udhaar is 45 days old, or if nothing was ever paid back. Otherwise
+the limit is the most that customer has paid back within 30 days, less what is due now. The shopkeeper still decides.
+
 ## My money
 
 The second tab is the shopkeeper's own spending, on the same microphone. "चाय बीस, ऑटो पचास" is two entries, sorted by where
@@ -70,7 +86,7 @@ appears only after five days with spending.
 
 ```mermaid
 flowchart LR
-  P["Phone browser<br/>hold to talk"] -- "16 kHz audio" --> S["Our server<br/>WebSocket, Mumbai"]
+  P["Phone browser<br/>tap or hold to talk"] -- "16 kHz audio" --> S["Our server<br/>WebSocket, Mumbai"]
   S --> STT["Saaras v4 realtime"] -- "words" --> S
   S -- "words + customer names" --> L["Sarvam 105B<br/>intent JSON"] --> S
   S --> K["Our own code<br/>every sum and balance"] --> S
@@ -95,9 +111,20 @@ flowchart LR
 - Translating the reminder live kept the amount but changed "pay when convenient" to "please provide flexibility". The
   reminder lines are now fixed, and only the name and amount change.
 
+## What strangers taught us
+
+On the night of 28 December we posted the link and watched the steps people took (never their words).
+
+| What happened | What changed |
+|---|---|
+| A visitor tapped the ball four times before finding out it had to be held | One tap is enough now |
+| A Telugu speaker set up a shop and was asked "new customer?" five times. We then found 8 of 12 natural ways to say yes were not understood | They are, and "yes, Sita" no longer lands on somebody else |
+| A tester corrected himself in Gujarati, "500, na na, 400", and it asked if Nana was a new customer | Only the last amount counts |
+| A visitor blocked the microphone and left 14 seconds later | It points at the line to tap instead |
+
 ## Checked so far
 
-Small checks with synthetic speech, on 28 Dec 2026. Not field data: real shops and real voices will do worse.
+Small checks on 28 and 29 Dec 2026, typed or with recorded speech. Not field data: real shops and real voices will do worse.
 
 | Check | Result |
 |---|---|
@@ -106,14 +133,18 @@ Small checks with synthetic speech, on 28 Dec 2026. Not field data: real shops a
 | Silence | no words, no entry |
 | Final words after release | 96 to 110 ms |
 | Sarvam 105B reading a turn | 334 to 580 ms |
-| 65 typed counter sentences, exact person, amount, side and day (`scripts/counter-check.mjs`) | 65 of 65 on the last run; single runs vary, the lowest after the fixes was 46 of 50 |
+| 85 typed counter sentences, exact person, amount, side and day (`scripts/counter-check.mjs`) | 84 of 85 on the released build, 0 wrong entries. Runs vary: earlier the same night one scored 76 of 83 with 4 wrong entries, since fixed in code |
+| "500, no no, 400" in 10 sentences across 8 languages (`scripts/mind-check.mjs`) | 9 written as ₹400, 1 asked, 0 wrong |
+| 26 everyday orders and questions in Telugu, typed (`scripts/lang-check.mjs`) | 26 answered after the fixes, 22 before |
+| One tap and a recorded Hindi voice in a browser microphone | stopped by itself, wrote ₹340 for Mohan |
+| Hidden orders inside a customer's name, 24 tries | 0 obeyed |
 | The same 4-turn "which Ramesh?" conversation, exact balances | 6 of 6 |
 
-Reproduce with `scripts/sarvam-probe.ts`, `scripts/collect-check.ts` and `scripts/chat-check.mjs`. Unit tests and types run on every push, and a real browser walks the app on five screen sizes (`scripts/walk.py`).
+Reproduce with `scripts/sarvam-probe.ts`, `scripts/collect-check.ts` and `scripts/chat-check.mjs`. 338 unit tests and types run on every push, and a real browser walks the app on seven screen sizes (`scripts/walk.py`).
 
 ## Limits
 
-- Hindi, English and Kannada have been run with speech. Other languages have replies that native speakers have not reviewed.
+- Hindi, English and Kannada have been run with recorded speech, and one stranger used it in Telugu. Other languages have replies that native speakers have not reviewed.
 - The reminder lines are machine-written and were checked by translating them back, not by native speakers.
 - The khata lives in one browser and does not sync between devices. Clearing the browser clears it, so the app offers a backup.
 - A statement link is not signed. It shows what the shop sent, and says to ask the shop if something looks wrong.
