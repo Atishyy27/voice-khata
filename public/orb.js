@@ -60,7 +60,7 @@ export function createOrb(canvas, level = () => 0) {
     loud += (Math.max(0, Math.min(1, level())) - loud) * Math.min(1, dt * 14);
     if (!calm.matches || !time) time += dt * speed;
     const size = Math.round(Math.min(canvas.clientWidth * Math.min(devicePixelRatio, 2), 520));
-    if (size && canvas.width !== size) { canvas.width = canvas.height = size; gl.viewport(0, 0, size, size); }
+    if (size && (canvas.width !== size || canvas.height !== size)) { canvas.width = canvas.height = size; gl.viewport(0, 0, size, size); }
     gl.uniform2f(at.r, canvas.width, canvas.height);
     gl.uniform1f(at.t, time + 4);
     gl.uniform1f(at.l, loud);

@@ -115,7 +115,15 @@ Reproduce with `scripts/sarvam-probe.ts`, `scripts/collect-check.ts` and `script
 - A statement link is not signed. It shows what the shop sent, and says to ask the shop if something looks wrong.
 - The app does not know whether a WhatsApp message was really sent. Tapping Send counts as asked.
 
+## Attacked before it was submitted
+
+`scripts/attack.mjs` throws hostile input at the voice server. The first run, on 28 Dec 2026, found four holes, all closed:
+another website could open sessions on our credit, one visitor could open them without limit, ₹99,99,99,99,99,999 was
+written as spoken, and "-500" was written as 500. Pages now also send a content security policy and refuse to be framed.
+
 ## Privacy
+
+We log steps, never words: a random visit id, which button, how long it took, what kind of reply, and errors.
 
 The khata is stored on the phone. The server holds it in memory while the page is open. Speech, words and customer names
 go to Sarvam, or to the fallback providers if Sarvam fails. It says it is an AI in its first reply. A statement
