@@ -1,0 +1,19 @@
+name: walk
+on:
+  workflow_dispatch:
+    inputs:
+      url: { description: "Address to walk", default: "https://khata-bolo.vercel.app" }
+  push:
+    paths: [".github/walk-url", "scripts/walk.py"]
+jobs:
+  walk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q playwright==1.55.0 && playwright install --with-deps chromium
+      - env: { URL: "${{ inputs.url }}" }
+        run: mkdir -p shots && python scripts/walk.py "${URL:-$(cat .github/walk-url)}" shots
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: shots, path: shots, retention-days: 7 }
