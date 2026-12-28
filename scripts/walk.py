@@ -100,6 +100,20 @@ with sync_playwright() as pw:
         t.goto(B); t.wait_for_selector("#today .w-deck"); t.wait_for_timeout(1200); shot(t, f"today-{w}"); audit(t, f"today {w}")
         for k, sel in [("customers", ".w-people"), ("reports", ".w-notes"), ("money", ".w-where"), ("settings", ".w-data")]: tab(t, k, f"#{k} {sel}"); audit(t, f"{k} {w}")
         t.close()
+    # One tap, a real recorded voice in the microphone, and nothing else: it must stop by itself and write the entry.
+    if PART in ("", "voice"):
+        b.close()
+        b = pw.chromium.launch(headless=True, args=["--password-store=basic", "--mute-audio", "--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", "--use-file-for-fake-audio-capture=" + os.path.abspath("scripts/mohan-340.wav"), "--use-angle=swiftshader", "--enable-unsafe-swiftshader"])
+        for how in ("tap", "hold", "silent"):
+            v = page(390, 844); v.goto(B); v.wait_for_selector("#today .w-deck"); ready(v); v.wait_for_timeout(500)
+            if how == "silent": v.evaluate("navigator.mediaDevices.getUserMedia = async () => new AudioContext().createMediaStreamDestination().stream")
+            v.locator("#talk").dispatch_event("pointerdown", {"button": 0, "pointerId": 1, "isPrimary": True}); v.wait_for_timeout(5200 if how == "hold" else 60); v.locator("#talk").dispatch_event("pointerup", {"button": 0, "pointerId": 1}); v.wait_for_timeout(1500); shot(v, f"voice-{how}-390")
+            print("voice", how, "status:", v.locator("#status").text_content())
+            if how == "silent": v.wait_for_timeout(7500); print("voice silent ends:", v.locator("#status").text_content(), "| turns", v.locator(".turn").count()); errs.extend([] if v.locator(".turn").count() == 0 else ["silence left a turn"])
+            else:
+                until(v, "() => { const r = document.querySelector('.turn .bubble.bot > div:first-child'); return r && r.textContent.length > 3 }", ms=25000); said = v.locator(".bubble.bot > div:first-child").first.inner_text(); print("voice", how, "=>", v.locator(".turn").first.inner_text().replace("\n", " / ")[:160])
+                if "340" not in said: errs.append(f"voice {how}: {said}")
+            v.close()
     from collections import Counter
     print("tour voice files:", VOICE)
     print("logged steps:", dict(Counter(e["ev"] for e in LOGS)))

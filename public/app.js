@@ -143,6 +143,7 @@ function meter(buf) {
   let sum = 0;
   for (let i = 0; i < v.length; i++) { const f = v[i] / 32768; sum += f * f; }
   const rms = Math.sqrt(sum / (v.length || 1));
+  if (latched) listenFor(rms);
   level = 0.7 * level + 0.3 * Math.min(1, rms * 4);
   talk.style.setProperty("--level", level.toFixed(2));
 }
@@ -325,7 +326,7 @@ function connect() {
       showDropped();
     }
     ready = false;
-    held = false;
+    held = latched = tapped = false;
     sending = false;
     clearTimeout(tailTimer);
     tailTimer = 0;
@@ -521,17 +522,40 @@ async function ensureAudio() {
 
 // ---- Hold to talk ----
 
+// Hold and speak, or tap once and speak: after a tap it stops by itself when he does. The first real visitor
+// tapped four times before finding out the ball had to be held.
 const TAP_MS = 260;
+const QUIET_MS = 1500, NOBODY_MS = 7000, LONGEST_MS = 18_000; // the server closes a turn at 20 s
+let latched = false, tapped = false, loud = 0, loudAt = 0, floor = 1;
+function latch() {
+  latched = true;
+  held = tapped = false;
+  loud = 0;
+  floor = 1;
+  document.body.classList.add("talking");
+  setStatus(t("listenTap"), "listen");
+  log("tap", { to: "listen" });
+}
+function listenFor(rms) {
+  const now = Date.now(), long = now - pressAt;
+  floor = Math.min(rms, floor * 1.02); // a shop has a fan and a street: loud means well above its own background
+  if (rms > Math.max(0.012, floor * 2.5)) { loud++; loudAt = now; }
+  const spoke = loud >= 4;
+  if ((spoke && now - loudAt > QUIET_MS) || (spoke && long > LONGEST_MS)) finish();
+  else if (!spoke && long > NOBODY_MS) { drop(); setStatus(t("heardNone"), "warn"); }
+}
 let downAt = 0;
 function openTalk() {
   document.body.classList.add("talking");
   log("tap", { to: "type" });
-  if (WIDE.matches) $("textIn").focus();
+  if (WIDE.matches && !tapped) $("textIn").focus();
 }
 
 async function press() {
+  if (latched) return finish(); // the second tap ends it
   if (held || !lang) return;
   held = true;
+  tapped = false;
   tour.hush();
   downAt = Date.now();
   buzz();
@@ -553,13 +577,13 @@ async function press() {
   try {
     await ensureAudio();
   } catch (e) {
-    held = false;
+    held = tapped = false;
     log("mic_error", { code: e.name || "unknown" });
     setStatus(t("allowMic"), "err");
     return;
   }
-  if (!held) return;
-  if (!ready || !ws || ws.readyState !== WebSocket.OPEN) { held = false; return; }
+  if (!held && !tapped) return;
+  if (!ready || !ws || ws.readyState !== WebSocket.OPEN) { held = tapped = false; return; }
   clearTimeout(turnTimer);
   newTurn(false);
   send({ t: "press" });
@@ -568,25 +592,34 @@ async function press() {
   setTalking(true);
   startMeter();
   setStatus(t("listen"), "listen");
+  if (tapped) latch();
 }
 
 function release() {
   if (!held) return;
   held = false;
   const quick = Date.now() - downAt < TAP_MS;
-  if (!talking) return void (quick && openTalk());
+  // Still asking for the microphone: remember the tap, and listen as soon as it is allowed.
+  if (!talking) { if (quick) { tapped = true; openTalk(); } return; }
+  if (quick) return latch();
+  finish();
+}
+
+// Nothing was said, or he chose to type.
+function drop() {
+  latched = false;
+  setTalking(false);
+  stopMeter();
+  sending = false;
+  send({ t: "cancel" });
+  turn?.root.remove();
+  turn = null;
+  setIdle();
+}
+
+function finish() {
+  latched = false;
   const holdMs = Date.now() - pressAt;
-  if (quick) {
-    // A tap opens the conversation to type in; only a hold is speech.
-    setTalking(false);
-    stopMeter();
-    sending = false;
-    send({ t: "cancel" });
-    turn.root.remove();
-    turn = null;
-    setIdle();
-    return openTalk();
-  }
   setTalking(false);
   stopMeter();
   $("timer").textContent = fmtHold(holdMs);
@@ -788,7 +821,7 @@ $("textIn").addEventListener("keydown", (e) => {
   }
 });
 $("send").onclick = () => sendText();
-$("hideTalk").onclick = () => document.body.classList.remove("talking");
+$("hideTalk").onclick = () => { if (latched) drop(); document.body.classList.remove("talking"); };
 
 addEventListener("keydown", (e) => {
   if (e.code !== "Space" || e.repeat || e.target.closest("input, select, button, a, summary, dialog")) return;
@@ -800,7 +833,9 @@ addEventListener("keyup", (e) => {
   e.preventDefault();
   release();
 });
-document.addEventListener("visibilitychange", () => { if (document.hidden) release(); });
+document.addEventListener("visibilitychange", () => { if (document.hidden) latched ? drop() : release(); });
+$("textIn").addEventListener("pointerdown", () => { tapped = false; if (latched) drop(); });
+$("textIn").addEventListener("input", () => { if (latched) drop(); });
 
 $("reset").onclick = async () => {
   await resetDemo();
