@@ -13,6 +13,15 @@ const REMIND_LANGS = [
 ];
 const LIMIT_KEY = "vk-limit";
 const FIRST = 8;
+// "Good evening, Guptaji": the sample shop has an owner; your own shop is greeted by its name.
+function hello() {
+  const h = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", hour12: false }).format(new Date())) % 24;
+  let name = "";
+  try { name = JSON.parse(localStorage.getItem("vk-shop"))?.name || ""; } catch {}
+  const who = new URLSearchParams(location.search).get("shop") === "demo" ? t("guptaji") : name;
+  const line = t(h < 4 || h >= 17 ? "goodEve" : h < 12 ? "goodMorn" : "goodNoon");
+  return who ? `${line}, ${who}` : line;
+}
 
 export function createViews({ onScan, onAdd, onEdit, onCustomer, onTab, setup, shop, say, onRemind, onClose, onAsked, onOpen, toast }) {
   let open = null; // nameKey of the customer on screen
@@ -81,7 +90,7 @@ export function createViews({ onScan, onAdd, onEdit, onCustomer, onTab, setup, s
       if (!d.people.length) return setup();
       const ask = d.ranked.ask;
       return [
-        box("section", "tile w-say", box("p", "sum", roll(el("strong"), "due", d.sums.due), el("span", "", `${t("collectT")}, ${t("from", { n: d.sums.owing })}`)), el("p", "sub sayhint", t("sayT")), tries(t("tries"))),
+        box("section", "tile w-say", el("p", "hello", hello()), box("p", "sum", roll(el("strong"), "due", d.sums.due), el("span", "", `${t("collectT")}, ${t("from", { n: d.sums.owing })}`)), el("p", "sub sayhint", t("sayT")), tries(t("tries"))),
         ask.length ? W.deck(ask, reason, remind) : null, W.book(d.entries, () => onTab("entries")), W.today(d.sums, onClose),
         W.back(cameBack(d.entries, d.meta, addDays(d.today, -30)), show), W.notes(insights(d.entries, d.people, d.today), show, 3),
       ];

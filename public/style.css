@@ -320,3 +320,4 @@ main:not([hidden]) { display: grid; grid-template-columns: repeat(6, minmax(0, 1
 .agree { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 24px 0; } .agree h2, .agree p { flex: 1 0 100%; margin: 0; } .agree .yes { background: #d6f0dc; color: #1c6b33; }
 table.khata.models td { text-align: left; font-weight: 400; } table.khata.models td:first-child { width: 7.5em; white-space: nowrap; font-weight: 600; }
 .judges p a { color: #3c43b8; }
+.w-say .hello { margin: 0; font-size: 1.0625rem; font-weight: 500; }
