@@ -85,16 +85,24 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     if (visit === "list") {
       const sql = neon(url);
       await ensureTable(sql);
+      // A real visit opened a page and was not one of our tests; ?all=1 shows everything.
+      const all = new URL(req.url ?? "/", "http://localhost").searchParams.get("all") === "1";
       const rows = await sql`
         SELECT session, min(at) AS start, extract(epoch FROM max(at) - min(at))::int AS secs, max(lang) AS lang,
-          max(props->>'w') FILTER (WHERE ev IN ('client_page_load', 'client_land')) AS w,
+          max(props->>'w') FILTER (WHERE ev IN ('client_page_load', 'client_land', 'client_visible')) AS w,
+          max(props->>'from') AS came_from, bool_or(props->>'me' = 'true') AS me,
+          count(*) FILTER (WHERE ev = 'client_press') AS spoke,
+          max((props->>'n')::int) FILTER (WHERE ev = 'client_tour' AND props->>'what' IN ('write', 'ask', 'remind', 'run')) AS tour_step,
+          bool_or(ev = 'client_tour' AND props->>'what' = 'done') AS tour_done,
           count(*) FILTER (WHERE ev = 'turn') AS turns,
           count(*) FILTER (WHERE ev = 'turn' AND reply IN ('again', 'help', 'kh_help', 'unknown')) AS missed,
           count(*) FILTER (WHERE ev IN ('error', 'client_js_error', 'client_mic_error', 'client_turn_timeout')) AS errors,
           count(*) FILTER (WHERE ev = 'client_rage') AS rage,
           percentile_cont(0.5) WITHIN GROUP (ORDER BY first_audio_ms) FILTER (WHERE ev = 'said') AS answer_ms,
           (array_agg(props->>'reason' ORDER BY at DESC) FILTER (WHERE ev = 'client_left'))[1] AS left_at
-        FROM vk_events WHERE session IS NOT NULL GROUP BY session ORDER BY start DESC LIMIT 100`;
+        FROM vk_events WHERE session IS NOT NULL GROUP BY session
+        HAVING ${all} OR (bool_or(ev IN ('client_visible', 'client_page_load', 'client_land')) AND NOT coalesce(bool_or(props->>'bot' = 'true'), false))
+        ORDER BY start DESC LIMIT 100`;
       const said = await sql`SELECT at, session, lang, props->>'said' AS said FROM vk_events WHERE ev = 'report' ORDER BY at DESC LIMIT 50`;
       res.statusCode = 200;
       return res.end(JSON.stringify({ visits: rows, said }));

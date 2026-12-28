@@ -99,13 +99,14 @@
     box.scrollIntoView();
   }
   async function visits() {
+    localStorage.setItem("vk-me", "1"); // whoever can open this page is one of us: mark this browser
     const d = await get("list");
     if (!d) return;
-    const head = ["start", "minutes", "screen", "language", "turns", "not understood", "errors", "rage taps", "answer ms", "left at"];
+    const head = ["start", "who", "came from", "tour", "held to speak", "minutes", "screen", "language", "turns", "not understood", "errors", "rage taps", "answer ms", "left at"];
     const rows = d.visits.map((v) => {
       const b = el("button", { type: "button" }, [when(v.start)]);
       b.onclick = () => replay(v.session);
-      return el("tr", Number(v.errors) + Number(v.missed) + Number(v.rage) ? { class: "err" } : null, [el("td", null, [b]), ...[(v.secs / 60).toFixed(1), v.w || "-", v.lang || "-", v.turns, v.missed, v.errors, v.rage, v.answer_ms == null ? "-" : Math.round(v.answer_ms), v.left_at || "-"].map((x) => el("td", null, [String(x)]))]);
+      return el("tr", Number(v.errors) + Number(v.missed) + Number(v.rage) ? { class: "err" } : null, [el("td", null, [b]), ...[v.me ? "you" : Number(v.w) && Number(v.w) < 700 ? "phone" : "laptop", v.came_from || "-", v.tour_done ? "finished" : v.tour_step == null ? "-" : "step " + (Number(v.tour_step) + 1) + " of 4", v.spoke, (v.secs / 60).toFixed(1), v.w || "-", v.lang || "-", v.turns, v.missed, v.errors, v.rage, v.answer_ms == null ? "-" : Math.round(v.answer_ms), v.left_at || "-"].map((x) => el("td", null, [String(x)]))]);
     });
     document.getElementById("visits").replaceChildren(el("table", null, [el("tr", null, head.map((h) => el("th", null, [h]))), ...rows]));
     if (d.said.length) {

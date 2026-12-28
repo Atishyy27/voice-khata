@@ -53,9 +53,17 @@ try {
   let slow = 0;
   new PerformanceObserver((l) => { for (const e of l.getEntries()) if (e.duration > 400 && slow++ < 5) track("slow", { ms: Math.round(e.duration) }); }).observe({ type: "longtask", buffered: true });
 } catch {}
+// Where a visit came from: the site's name only, or the tag on a link we shared (?ref=discord). Never the full address.
+function cameFrom() {
+  const tag = new URLSearchParams(location.search).get("ref") || "";
+  if (/^[a-z0-9-]{1,24}$/i.test(tag)) return "link " + tag.toLowerCase();
+  try { const h = new URL(document.referrer).host; return h === location.host ? undefined : h; } catch { return undefined; }
+}
+// Our own browser tests and the makers' own browsers are marked, so the list shows real visitors.
+const who = { bot: navigator.webdriver || undefined, me: localStorage.getItem("vk-me") === "1" || undefined };
 addEventListener("load", () => setTimeout(() => {
   const n = performance.getEntriesByType("navigation")[0];
-  track("visible", { ms: Math.round(n?.loadEventEnd || performance.now()), net: navigator.connection?.effectiveType || "", w: innerWidth, h: innerHeight });
+  track("visible", { ms: Math.round(n?.loadEventEnd || performance.now()), net: navigator.connection?.effectiveType || "", w: innerWidth, h: innerHeight, from: cameFrom(), ...who });
 }, 0));
 document.addEventListener("visibilitychange", () => { if (document.hidden) { track("left", { reason: page, ms: Math.round(performance.now()) }); flush(); } });
 addEventListener("pagehide", flush);
