@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="A khata you talk to. It writes down udhaar, tells you whom to ask today, and reminds them in their own language.">
+<meta name="theme-color" content="#cfdcf9">
+<link rel="icon" href="/icon.svg">
+<title>How it works | Voice Khata</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Noto+Sans:wght@400;600&display=swap">
+<link rel="stylesheet" href="/style.css">
+<script src="/early.js"></script>
+</head>
+<body class="land">
+<header class="bar"><a class="mark" href="/">Voice Khata</a><nav class="site"><a href="/how">How it works</a><a href="/privacy">Privacy</a><a class="pill" href="/app">Start my own khata</a></nav></header>
+<main class="read">
+<h1>From a sentence to money back</h1>
+<p class="lede">One day at the counter, and what the app does at each point.</p>
+<ol class="steps">
+  <li><div><h2>You say it</h2><p>Hold the ball and speak as you would to a helper. Saaras v4 turns the speech into words while you talk.</p></div><blockquote lang="hi">“सीता को दो किलो चीनी, पैंतालीस रुपये किलो, परसों देगी”</blockquote></li>
+  <li><div><h2>It works out what you meant</h2><p>Sarvam 105B says who, what and which day. It may only name the sum, “2 × 45”. Our own code does the sum, and checks every number was really said.</p></div><table class="khata"><tbody><tr><td>Who</td><td>Sita Devi</td></tr><tr><td>Udhaar</td><td>₹90</td></tr><tr><td>Will pay</td><td>in 2 days</td></tr></tbody></table></li>
+  <li><div><h2>It asks when it is not sure</h2><p>Two customers called Ramesh, a new name close to an old one, a missing amount: nothing is written until you answer.</p></div><blockquote lang="hi">“कौन से रमेश? रमेश शर्मा या रमेश दूधवाला?”</blockquote></li>
+  <li><div><h2>It tells you whom to ask</h2><p>Payments clear the oldest udhaar first. Someone joins today’s list when a promised day has come, or after 15 days. The list is in order of rupees times days. Nobody is asked twice within 3 days.</p></div><div id="howdeck"></div></li>
+  <li><div><h2>It finds the words</h2><p>Bulbul v4 speaks a polite reminder in one of 11 languages. You hear it, then send it yourself. The app never messages a customer on its own.</p></div><blockquote lang="ta" id="howline"></blockquote></li>
+</ol>
+<h2>What it cannot do yet</h2>
+<ul class="plain"><li>The khata lives in one browser. It does not sync between phones, so keep a backup.</li><li>A photo of a paper page is read well, but not which column a number was in. You check the side of each row.</li><li>Hindi, English and Kannada have been tested with speech. Reminder lines in other languages have not been read by native speakers.</li></ul>
+<p class="go"><a class="main" href="/app?shop=demo">Open the demo shop</a></p>
+</main>
+<footer class="bar"><span>Built on Sarvam for the Year-End Hackathon.</span><nav class="site"><a href="/how">How it works</a><a href="/privacy">Privacy</a><a href="https://github.com/Atishyy27/voice-khata/tree/sarvam">Read the code</a></nav></footer>
+<script type="module" src="/how.js"></script>
+</body>
+</html>

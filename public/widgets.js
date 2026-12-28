@@ -103,7 +103,7 @@ export function slider(people, due) {
 
 // ---- The khata book: the newest page, which turns when something is written. ----
 let lastId = null;
-export function book(entries, write) {
+export function book(entries, onAll) {
   const rows = [...entries].sort((a, b) => (a.at < b.at ? 1 : -1)).slice(0, 4);
   const turned = lastId !== null && rows[0] && rows[0].id !== lastId;
   const page = box("div", "leaf", el("p", "leafhead", t("lastWritten")));
@@ -114,7 +114,7 @@ export function book(entries, write) {
   });
   if (rows[0]) lastId = rows[0].id;
   const b = box("div", "book" + (turned && !calm.matches ? " turn" : ""), el("div", "cover"), page, el("div", "flip"), el("div", "thread3"));
-  const w = tile("w-book", "", b);
+  const w = tile("w-book", "", b, onAll && button("pill all", t("allOf"), onAll));
   w.addEventListener("pointermove", (e) => {
     if (calm.matches || e.pointerType === "touch") return;
     const r = w.getBoundingClientRect();

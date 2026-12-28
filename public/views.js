@@ -14,11 +14,11 @@ const REMIND_LANGS = [
 const LIMIT_KEY = "vk-limit";
 const FIRST = 8;
 
-export function createViews({ onScan, shop, say, onRemind, onClose, onAsked, onOpen, toast }) {
+export function createViews({ onScan, onAdd, onEdit, onCustomer, onTab, setup, shop, say, onRemind, onClose, onAsked, onOpen, toast }) {
   let open = null; // nameKey of the customer on screen
   let query = "", group = "ask", band = null, span = 7, ahead = 7, all = false, tab = "today";
   let reminder = null; // { key, text, file } last reminder heard
-  let scrollBack = 0;
+  let scrollBack = 0, side = "all", word = "", shownDays = 14;
   let data = null;
 
   function reason(c) {
@@ -78,17 +78,21 @@ export function createViews({ onScan, shop, say, onRemind, onClose, onAsked, onO
 
   const pages = {
     today(d) {
-      if (!d.people.length) return [box("section", "tile w-empty", el("h1", "", t("emptyT")), el("p", "sub", t("emptyB"))), tries(t("tries").slice(1, 2)), W.scanTile(onScan)];
+      if (!d.people.length) return setup();
       const ask = d.ranked.ask;
       return [
         box("section", "tile w-say", box("p", "sum", roll(el("strong"), "due", d.sums.due), el("span", "", `${t("collectT")}, ${t("from", { n: d.sums.owing })}`)), el("p", "sub sayhint", t("sayT")), tries(t("tries"))),
-        ask.length ? W.deck(ask, reason, remind) : null, W.book(d.entries), W.today(d.sums, onClose),
+        ask.length ? W.deck(ask, reason, remind) : null, W.book(d.entries, () => onTab("entries")), W.today(d.sums, onClose),
         W.back(cameBack(d.entries, d.meta, addDays(d.today, -30)), show), W.notes(insights(d.entries, d.people, d.today), show, 3),
       ];
     },
     customers(d) {
       if (!d.people.length) return pages.today(d);
-      return [people(d), W.promises(d.people.filter((c) => c.balance > 0), d.today, show), W.scanTile(onScan)];
+      const add = button("main", t("addEntry"), () => onAdd());
+      add.prepend(icon("plus"));
+      const every = button("pill", t("allOf"), () => onTab("entries"));
+      every.prepend(icon("list"));
+      return [box("div", "bar2", add, every), people(d), W.promises(d.people.filter((c) => c.balance > 0), d.today, show), W.scanTile(onScan)];
     },
     reports(d) {
       if (!d.people.length) return pages.today(d);
@@ -100,6 +104,39 @@ export function createViews({ onScan, shop, say, onRemind, onClose, onAsked, onO
       ];
     },
     money: (d) => mine(d),
+    // Every entry in the shop's khata, newest day first. Tap one to change or remove it.
+    entries(d) {
+      if (!d.people.length) return pages.today(d);
+      const add = button("main", t("addEntry"), () => onAdd());
+      add.prepend(icon("plus"));
+      const input = el("input"), days = el("div", "days"), foot = el("div");
+      input.type = "search";
+      input.placeholder = t("findEntry");
+      input.setAttribute("aria-label", t("findEntry"));
+      input.value = word;
+      const fill = () => {
+        const q = word.trim().toLowerCase(), by = new Map();
+        for (const e of d.entries) {
+          if (side !== "all" && e.direction !== side) continue;
+          if (q && !`${e.name} ${e.nameKey} ${e.note || ""} ${e.said || ""}`.toLowerCase().includes(q)) continue;
+          (by.get(e.date) || by.set(e.date, []).get(e.date)).push(e);
+        }
+        const all = [...by].sort((a, b) => (a[0] < b[0] ? 1 : -1));
+        days.replaceChildren(...all.slice(0, shownDays).map(([date, list]) => {
+          const sum = (k) => list.reduce((s, e) => s + (e.direction === k ? e.amount : 0), 0);
+          return box("section", "", box("div", "dayrow", el("h3", "", dayLabel(date, d.today)), el("span", "small m", t("dayTotal", { given: money(sum("credit")), got: money(sum("payment")) }))),
+            box("ul", "rows", ...list.sort((a, b) => (a.at < b.at ? 1 : -1)).map((e) => {
+              const b = button("row", undefined, () => onEdit(e)), pay = e.direction === "payment";
+              b.append(face(e.name), box("span", "who", el("span", "name", e.name), el("span", "why", [t(pay ? "gave" : "took"), e.note].filter(Boolean).join(", "))), rupees(e.amount, "amt" + (pay ? " in" : "")));
+              return box("li", "", b);
+            })));
+        }));
+        foot.replaceChildren(all.length ? (all.length > shownDays ? button("pill wide", t("showAll", { n: all.length }), () => { shownDays = 9999; fill(); }) : "") : el("p", "sub", t("noEntry")));
+      };
+      input.oninput = () => { word = input.value; fill(); };
+      fill();
+      return [box("div", "bar2", add), tile("w-entries", t("tab_entries"), box("div", "tools2", pickOne(t("sideL"), [["all", t("f_all")], ["credit", t("udhaar")], ["payment", t("jama")]], side, (v) => { side = v; paint(data); }), input), days, foot)];
+    },
   };
   const remind = async (c) => { await show(c.key); onRemind(c, data.meta[c.key]?.lang || "hi-IN"); };
 
@@ -174,14 +211,16 @@ export function createViews({ onScan, shop, say, onRemind, onClose, onAsked, onO
     back.prepend(icon("back"));
     const history = box("ul", "rows log", ...[...c.list].sort((a, b) => (a.date + a.at < b.date + b.at ? 1 : -1)).map((e) => {
       const pay = e.direction === "payment";
-      return box("li", "entry" + (pay ? " pay" : ""), el("span", "day", dayLabel(e.date, d.today)), box("span", "who", el("span", "kind", t(pay ? "gave" : "took")), e.said ? el("q", "", e.said) : e.note ? el("span", "why", e.note) : null), rupees(e.amount, "amt" + (pay ? " in" : "")));
+      const b = button("entry rowb", undefined, () => onEdit(e));
+      b.append(el("span", "day", dayLabel(e.date, d.today)), box("span", "who", el("span", "kind", t(pay ? "gave" : "took")), e.said ? el("q", "", e.said) : e.note ? el("span", "why", e.note) : null), rupees(e.amount, "amt" + (pay ? " in" : "")));
+      return box("li", "", b);
     }));
     page.replaceChildren(...[
       back,
-      tile("w-hero", "", box("div", "line", face(c.name), name), box("p", "sum", roll(el("strong"), "p:" + c.key, Math.abs(c.balance)), el("span", "", t(c.balance > 0 ? "collectT" : c.balance < 0 ? "extra" : "paidUp"))),
+      tile("w-hero", "", box("div", "line", face(c.name), name, (() => { const b = button("pill editc", t("editBtn"), () => onCustomer(c)); b.prepend(icon("pen")); return b; })()), box("p", "sum", roll(el("strong"), "p:" + c.key, Math.abs(c.balance)), el("span", "", t(c.balance > 0 ? "collectT" : c.balance < 0 ? "extra" : "paidUp"))),
         facts.length ? el("p", "sub", facts.join(". ")) : null, c.promise?.said ? el("q", "", c.promise.said) : null),
       c.balance > 0 ? remindTile(c, d.meta[c.key] || {}, d.today) : null, W.line(running(c.list), d.today), tries(t("triesOne")),
-      tile("w-log", t("khata"), box("div", "acts2 left", copy, see), history),
+      tile("w-log", t("khata"), box("div", "acts2 left", (() => { const b = button("main", t("addEntry"), () => onAdd(c)); b.prepend(icon("plus")); return b; })(), copy, see), history),
     ].filter(Boolean));
   }
 
@@ -210,7 +249,7 @@ export function createViews({ onScan, shop, say, onRemind, onClose, onAsked, onO
   // Only the page on screen is built.
   function paint(d) {
     paintPerson(d);
-    for (const id of ["today", "customers", "reports", "money", "settings"]) $(id).hidden = Boolean(open) || id !== tab;
+    for (const id of ["today", "customers", "entries", "reports", "money", "settings"]) $(id).hidden = Boolean(open) || id !== tab;
     if (open || tab === "settings") return;
     const page = $(tab);
     page.style.minHeight = page.offsetHeight + "px"; // no jump while the widgets are rebuilt

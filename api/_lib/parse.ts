@@ -115,12 +115,12 @@ For correct, fix.item is the item name if one is said, fix.amount the new amount
 
 // The assistant runs the whole app, so both books understand these.
 const APP_LINE = `- app: he tells the app itself to do something. Always {"kind":"app","app":{"do":...}}, for example {"kind":"app","app":{"do":"go","to":"reports"}}:
-  {"do":"go","to":"today"|"customers"|"reports"|"money"|"settings"} to open a page ("reports dikhao", "settings kholo", "mera kharcha dikhao" = money);
+  {"do":"go","to":"today"|"customers"|"entries"|"reports"|"money"|"settings"} to open a page ("reports dikhao", "settings kholo", "mera kharcha dikhao" = money);
   {"do":"set","what":"dark"|"hide"|"big"|"sound","on":true|false} (hide = hide the amounts; "dark mode karo", "rakam chhupa do", "bade akshar");
   {"do":"scan"} to photograph an old paper khata; {"do":"export"} to download the khata; {"do":"help"} for "tum kya kar sakte ho";
   {"do":"language","lang":"ta-IN"} to speak in another language, as a code like hi-IN, en-IN, ta-IN, kn-IN.`;
 
-const GO = ["today", "customers", "reports", "money", "settings"], WHAT = ["dark", "hide", "big", "sound"];
+const GO = ["today", "customers", "entries", "reports", "money", "settings"], WHAT = ["dark", "hide", "big", "sound"];
 export function toApp(raw: any): AppAct | undefined {
   const a = raw?.app && typeof raw.app === "object" ? raw.app : raw; // the model sometimes leaves the wrapper out
   if ((a?.do === "go" || a?.do === "open") && GO.includes(a.to)) return { do: "go", to: a.to };

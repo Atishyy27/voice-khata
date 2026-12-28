@@ -6,8 +6,10 @@ import { createPlayer } from "./player.js";
 import { allEntries, allMeta, applyOps, patchMeta, replaceAll, resetDemo, todayIST, useShop } from "./store.js";
 import { applyPrefs, buzz, chime, el, money, setPref, toggles, WIDE } from "./kit.js";
 import { createOrb } from "./orb.js";
+import { customerForm, entryForm } from "./forms.js";
 import { openScan } from "./scan.js";
 import { createViews } from "./views.js";
+import { scanTile } from "./widgets.js";
 
 // The demo shop opens with ?shop=demo; anything else is the shopkeeper's own khata.
 const isDemo = new URLSearchParams(location.search).get("shop") === "demo";
@@ -84,9 +86,16 @@ let shownWords = [];
 let queue = [];
 let turn = null; // latest chat turn: { root, user, bot, reply, badge, cards, typed }
 let remindKey = null; // whose reminder is being spoken
-const TABS = ["today", "customers", "reports", "money", "settings"];
+const TABS = ["today", "customers", "entries", "reports", "money", "settings"];
 const mode = () => (views.tab() === "money" ? "kharcha" : "khata");
-const views = createViews({ onScan: (sample) => openScan({ sample, lang, toast, changed: async () => { await views.refresh(); connect(); } }), say: (line) => sendText(line), onOpen: (nameKey) => { send({ t: "open", nameKey }); if (nameKey) log("view", { to: "customer" }); paintTries(); }, shop, onRemind, onClose, onAsked: (nameKey) => send({ t: "asked", nameKey }), toast });
+// After a change made by hand: redraw, and give the server the new khata.
+const changedBy = (key) => { if (views.open() && key) views.show(key); else views.refresh(); connect(); };
+const views = createViews({
+  onAdd: (customer) => entryForm({ customer, changed: changedBy, toast }),
+  onEdit: (entry) => entryForm({ entry, changed: (k) => changedBy(views.open() ? k : ""), toast }),
+  onCustomer: (customer) => customerForm({ customer, changed: changedBy, toast }),
+  onTab: (k) => setTab(k), setup: () => setup(),
+  onScan: (sample) => openScan({ sample, lang, toast, changed: async () => { await views.refresh(); connect(); } }), say: (line) => sendText(line), onOpen: (nameKey) => { send({ t: "open", nameKey }); if (nameKey) log("view", { to: "customer" }); paintTries(); }, shop, onRemind, onClose, onAsked: (nameKey) => send({ t: "asked", nameKey }), toast });
 
 const orb = createOrb($("orb"), () => (talking ? level : player ? player.level() : 0));
 
@@ -797,6 +806,45 @@ $("reset").onclick = async () => {
 };
 
 // ---- The two books: the shop's khata and my own money ----
+
+// First time in one's own khata: three short steps, each can be skipped.
+let step = Number(localStorage.getItem("vk-step")) || 1;
+function setup() {
+  const go = (n) => { step = n; localStorage.setItem("vk-step", n); log("setup", { n }); views.refresh(); };
+  const card = el("section", "tile w-setup"), dots = el("div", "dots");
+  for (let i = 1; i <= 3; i++) dots.append(el("i", i <= step ? "on" : ""));
+  card.append(dots, el("p", "small", t("stepN", { n: step })), el("h1", "", t("set" + step)));
+  const next = el("button", "main", t("nextB"));
+  if (step === 1) {
+    const f = el("form", "form"), name = el("input");
+    name.maxLength = 60;
+    name.value = shop().name || "";
+    name.setAttribute("aria-label", t("shopName"));
+    f.onsubmit = (e) => { e.preventDefault(); localStorage.setItem(SHOP_KEY, JSON.stringify({ ...shop(), name: name.value.trim() })); paintAll(); go(2); };
+    f.append(name, next);
+    card.append(f);
+  } else if (step === 2) {
+    const grid = el("div", "lgrid");
+    for (const [code, label, tier] of LANGS.filter((l) => l[2] === "native" || l[0] === "or-IN")) {
+      void tier;
+      const b = el("button", "", label);
+      b.type = "button";
+      b.lang = code;
+      b.setAttribute("aria-pressed", String(code === lang));
+      b.onclick = () => { pickLang(code); go(3); };
+      grid.append(b);
+    }
+    next.type = "button";
+    next.onclick = () => go(3);
+    card.append(grid, next);
+  } else {
+    const hand = el("button", "main", t("addEntry"));
+    hand.type = "button";
+    hand.onclick = () => entryForm({ changed: changedBy, toast });
+    card.append(el("p", "sub", t("set3b")), hand);
+  }
+  return step === 3 ? [card, scanTile((sample) => openScan({ sample, lang, toast, changed: async () => { await views.refresh(); connect(); } }))] : [card];
+}
 
 function triesNow() {
   if (views.open()) return t("triesOne");
