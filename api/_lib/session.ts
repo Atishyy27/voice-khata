@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import WebSocket from "ws";
-import { answerPending, applyIntent, asAnswer, balance, customers, dropEntry } from "./ledger";
+import { answerPending, applyIntent, asAnswer, balance, customers, dropEntry, normKey } from "./ledger";
 import { keysOf } from "./keys";
 import { applyKharcha, type KharchaState } from "./kharcha";
 import { extractAmounts } from "./numbers";
@@ -55,9 +55,16 @@ export function crossCheck(intent: Intent, text: string): Intent {
 }
 
 // "आटा 340 जोड़ दो" while Mohan's khata is open names nobody, so it is Mohan's.
+// "इसने" is a word for that customer, never a name, even when the model writes it down as one.
+const THIS_ONE = new Set(("ye yeh wo woh isne usne iska uska iske uske isko usko ise use inka unka inke unke inko unko inhone unhone this him her they " +
+  "ये यह वो वह इसने उसने इसका उसका इसके उसके इसको उसको इसे उसे इनका उनका इनके उनके इनको उनको इन्होंने उन्होंने").split(" "));
+const noName = (x: { name?: string; nameKey?: string }) => [x.nameKey, x.name].every((n) => !normKey(n ?? "") || THIS_ONE.has(normKey(n ?? "")));
+
 export function forOpen(intent: Intent, open?: { name: string; nameKey: string }): Intent {
-  if (!open || intent.kind !== "add") return intent;
-  return { ...intent, entries: intent.entries?.map((e) => (e.nameKey || e.name ? e : { ...e, name: open.name, nameKey: open.nameKey })) };
+  const who = open ? { name: open.name, nameKey: open.nameKey } : { name: "", nameKey: "" };
+  if (intent.kind === "add") return { ...intent, entries: intent.entries?.map((e) => (noName(e) ? { ...e, ...who } : e)) };
+  if (open && (intent.kind === "promise" || intent.kind === "query_total") && noName(intent)) return { ...intent, ...who };
+  return intent;
 }
 
 // Same rule for household spending: one amount in the transcript wins over a different amount on one item or a correction.

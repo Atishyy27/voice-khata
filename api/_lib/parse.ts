@@ -246,8 +246,8 @@ export function toIntent(raw: any): Intent {
   }
   if (kind === "query_total" || kind === "clarify_answer" || kind === "promise") {
     const k = key(raw.nameKey || raw.name);
-    if (!k) return { kind: "other" };
-    intent.name = String(raw.name || raw.nameKey);
+    if (!k && kind === "clarify_answer") return { kind: "other" };
+    intent.name = String(raw.name || raw.nameKey || ""); // empty: the customer open on the page, or the ledger asks
     intent.nameKey = k;
   }
   return intent;

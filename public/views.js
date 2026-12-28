@@ -77,7 +77,7 @@ export function createViews({ shop, say, onRemind, onClose, onAsked, onOpen, toa
       if (v) { const s = el("span", "b" + i); s.style.flexGrow = v / due; bar.append(s); }
       key.append(box("li", "", el("span", "dot b" + i), el("span", "", t("b" + i)), el("b", "", money(v))));
     });
-    return box("figure", "ages", bar, key, el("figcaption", "sr", t("ageTitle")));
+    return box("figure", "ages", bar, key, el("figcaption", "small", t("ageTitle")));
   }
 
   // The first person to ask, as one clear thing to do.

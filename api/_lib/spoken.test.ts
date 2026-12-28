@@ -41,6 +41,12 @@ describe("the khata open on the page", () => {
     expect(forOpen({ kind: "add", entries: [e("sita")] }, mohan).entries![0].nameKey).toBe("sita");
     expect(forOpen({ kind: "add", entries: [e("")] }).entries![0].nameKey).toBe("");
   });
+  it("never takes इसने or uske for a name", () => {
+    expect(forOpen({ kind: "promise", name: "इसने", nameKey: "isne", due: { weekday: "friday" } }, mohan).nameKey).toBe("mohan verma");
+    expect(forOpen({ kind: "query_total", name: "", nameKey: "" }, mohan).nameKey).toBe("mohan verma");
+    expect(forOpen({ kind: "promise", name: "Anil", nameKey: "anil" }, mohan).nameKey).toBe("anil");
+    expect(forOpen({ kind: "add", entries: [e("uske")] }).entries![0].nameKey).toBe("");
+  });
 });
 
 describe("one spoken amount", () => {
