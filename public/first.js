@@ -51,7 +51,7 @@ export function createTour({ say, facts, home, speaking }) {
     const d = el("dialog", "story"), stage = el("div", "stage3"), bars = el("div", "beats");
     d.setAttribute("aria-label", t("storyL"));
     for (let i = 0; i < 3; i++) bars.append(el("i"));
-    const skip = button("quiet", t("skipB"), () => { track("tour", { what: "skip_story" }); end(); });
+    const skip = button("quiet", t("skipB"), () => { track("tour", { what: "skip_story" }); end(); begin(); }); // people skip a story, so the pointing starts at once
     const beat = (ms) => bars.style.setProperty("--beat", ms + "ms");
     const advance = (ms) => { timers.forEach(clearTimeout); timers = []; if (at < scenes.length - 1) later(next, ms); };
     function narrate() {
