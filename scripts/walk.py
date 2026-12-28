@@ -107,7 +107,7 @@ with sync_playwright() as pw:
         for how in ("tap", "hold", "silent"):
             v = page(390, 844); v.goto(B); v.wait_for_selector("#today .w-deck"); ready(v); v.wait_for_timeout(500)
             if how == "silent": v.evaluate("navigator.mediaDevices.getUserMedia = async () => new AudioContext().createMediaStreamDestination().stream")
-            v.locator("#talk").dispatch_event("pointerdown", {"button": 0, "pointerId": 1, "isPrimary": True}); v.wait_for_timeout(5200 if how == "hold" else 60); v.locator("#talk").dispatch_event("pointerup", {"button": 0, "pointerId": 1}); v.wait_for_timeout(1500); shot(v, f"voice-{how}-390")
+            r = v.locator("#talk").bounding_box(); v.mouse.move(r["x"] + r["width"] / 2, r["y"] + r["height"] / 2); v.mouse.down(); v.wait_for_timeout(5200 if how == "hold" else 60); v.mouse.up(); v.wait_for_timeout(1500); shot(v, f"voice-{how}-390")
             print("voice", how, "status:", v.locator("#status").text_content())
             if how == "silent": v.wait_for_timeout(7500); print("voice silent ends:", v.locator("#status").text_content(), "| turns", v.locator(".turn").count()); errs.extend([] if v.locator(".turn").count() == 0 else ["silence left a turn"])
             else:
