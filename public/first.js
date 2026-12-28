@@ -101,6 +101,36 @@ export function createTour({ say, facts, home, speaking }) {
     next();
   }
 
+  // ---- Where to press ----
+  // The page dims except the card and the ball, and a finger taps one, then the other, until one of them is pressed.
+  let unguide = () => {};
+  function guide(line) {
+    unguide();
+    const talk = document.getElementById("talk"), spot = el("div", "spot"), finger = el("div", "finger"), rings = [el("div", "ringat"), el("div", "ringat round")], tag = el("div", "fingertag");
+    const parts = [spot, ...rings, finger, tag];
+    let on = 0;
+    for (const p of parts) p.setAttribute("aria-hidden", "true");
+    document.body.append(...parts);
+    const place = () => {
+      const at = [line, talk].map((n) => n.getBoundingClientRect()), b = at[1], now = at[on];
+      if (!at[0].width) return;
+      spot.style.setProperty("--x", b.left + b.width / 2 + "px");
+      spot.style.setProperty("--y", b.top + b.height / 2 + "px");
+      spot.style.setProperty("--r", b.width / 2 + 14 + "px");
+      rings.forEach((r, i) => { r.style.cssText = `left:${at[i].left - 6}px;top:${at[i].top - 6}px;width:${at[i].width + 12}px;height:${at[i].height + 12}px`; r.classList.toggle("on", i === on); });
+      const x = on ? now.left + now.width / 2 : now.right - Math.min(54, now.width / 4), y = now.top + now.height * (on ? 0.62 : 0.6);
+      finger.style.transform = `translate(${x}px, ${y}px)`;
+      tag.textContent = t(on ? "pointBall" : "pointLine");
+      tag.style.transform = `translate(${b.left + b.width / 2}px, ${b.top - 14}px) translate(-50%, -100%)`;
+      tag.classList.toggle("on", on === 1);
+    };
+    place();
+    const follow = setInterval(place, 250), hop = setInterval(() => { on = 1 - on; place(); }, 2100);
+    const pressed = (e) => { if (e.target.closest?.("#talk, .sayline, #textIn, .chip")) unguide(); };
+    addEventListener("pointerdown", pressed, true);
+    unguide = () => { clearInterval(follow); clearInterval(hop); removeEventListener("pointerdown", pressed, true); for (const p of parts) p.remove(); unguide = () => {}; };
+  }
+
   // ---- Four things to do ----
   function begin() {
     home();
@@ -126,6 +156,7 @@ export function createTour({ say, facts, home, speaking }) {
     card = box("aside", "coach" + (ok ? " ok" : ""), dots, el("h2", "", t(ok ? "ok_" + s.id : "do_" + s.id)), ok ? null : line, ok ? null : box("div", "coachfoot", el("p", "small", t("orHold")), soundButton(() => tell(step + 4)), button("quiet", t("skipB"), () => { track("tour", { what: "skip", n: step }); stop(); })));
     card.setAttribute("role", "status");
     document.body.append(card);
+    ok ? unguide() : later(() => { if (card?.contains(line)) guide(line); }, 500); // once the card has landed
   }
   function finish() {
     const secs = Math.round((Date.now() - started) / 1000);
@@ -142,7 +173,7 @@ export function createTour({ say, facts, home, speaking }) {
     tell(8);
     buzz();
   }
-  function stop() { timers.forEach(clearTimeout); timers = []; card?.remove(); card = null; step = -1; hush(); }
+  function stop() { timers.forEach(clearTimeout); timers = []; card?.remove(); card = null; step = -1; unguide(); hush(); }
 
   return {
     play, stop, hush,
@@ -151,6 +182,7 @@ export function createTour({ say, facts, home, speaking }) {
       if (step < 0) return;
       if (m.t === "heard") heard = true;
       if (m.t === "error" && waiting) { waiting = false; card?.classList.remove("wait"); }
+      if (m.t === "say" && !STEPS[step].done(m, { heard })) { const now = card?.querySelector(".sayline"); waiting = false; card?.classList.remove("wait"); if (now) later(() => { if (now.isConnected) guide(now); }, 3500); } // not that one: show the way again
       if (!STEPS[step].done(m, { heard })) return;
       const at = step;
       buzz();

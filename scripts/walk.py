@@ -85,7 +85,7 @@ with sync_playwright() as pw:
     # The first minute, played for real on a phone and on a laptop.
     for w, h in [s for s in ((390, 844), (1440, 900)) if PART in ("", f"tour{s[0]}")]:
         f = page(w, h); f.goto(B + "&tour=1"); f.wait_for_selector(".story .crowd"); f.wait_for_timeout(1700); shot(f, f"story1-{w}"); print("tour sound button, direct link:", f.locator(".toursound").inner_text()); [f.click(".toursound") for _ in range(1 if "on" in f.locator(".toursound").inner_text() else 2)]; f.wait_for_timeout(600); print("tour sound button after a tap:", f.locator(".toursound").inner_text()); f.click(".story .scene"); f.wait_for_timeout(1300); shot(f, f"story2-{w}"); f.click(".story .scene"); f.wait_for_timeout(1300); shot(f, f"story3-{w}")
-        f.click(".story .main"); f.wait_for_selector(".coach"); ready(f); f.wait_for_timeout(900); shot(f, f"coach-{w}"); audit(f, f"coach {w}")
+        f.click(".story .main"); f.wait_for_selector(".coach"); ready(f); f.wait_for_timeout(900); shot(f, f"point1-{w}"); f.wait_for_timeout(2300); shot(f, f"point2-{w}"); print("tour points at:", f.locator(".ringat").count(), "buttons"); errs.extend([] if f.locator(".ringat").count() == 2 else [f"tour {w}: nothing is pointed at"]); shot(f, f"coach-{w}"); audit(f, f"coach {w}")
         for n in range(4):
             f.click(".coach .sayline"); f.wait_for_selector(".coach.ok", timeout=25000); f.wait_for_timeout(700); shot(f, f"coach{n + 1}-{w}"); print("tour step", n + 1, "done:", f.locator(".coach h2").inner_text())
             f.wait_for_selector(".coach:not(.ok) .sayline" if n < 3 else ".finish", timeout=30000)
