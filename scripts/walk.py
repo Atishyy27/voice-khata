@@ -104,6 +104,8 @@ with sync_playwright() as pw:
     # One tap, a real recorded voice in the microphone, and nothing else: it must stop by itself and write the entry.
     if PART in ("", "tour390"):
         k = page(390, 844); k.goto(B + "&tour=1"); k.wait_for_selector(".story .crowd"); k.locator(".story > .quiet").last.click(); k.wait_for_selector(".coach .sayline"); k.wait_for_timeout(1200); print("after skipping the story, points at", k.locator(".ringat").count()); errs.extend([] if k.locator(".ringat").count() == 2 else ["skipping the story loses the pointer"])
+        ready(k); r = k.locator("#talk").bounding_box(); k.mouse.click(r["x"] + r["width"] / 2, r["y"] + r["height"] / 2); k.wait_for_timeout(1500); shot(k, "nomic-390"); print("tour with the mic blocked:", k.locator(".coach .small").inner_text(), "|", k.locator("#status").text_content()); errs.extend([] if "mic" in k.locator(".coach .small").inner_text() else ["a blocked mic leads nowhere"])
+        k.click(".coach .sayline"); k.wait_for_selector(".coach.ok", timeout=25000); k.wait_for_selector(".coach:not(.ok) .sayline", timeout=30000)
         k.locator(".coach .quiet").last.click(); k.wait_for_timeout(300); errs.extend([] if k.locator(".ringat, .spot, .coach").count() == 0 else ["skip left the pointer behind"]); k.close()
     # Only against a deployed site: a page whose files are swapped in by the test cannot load a sound worklet.
     if PART in ("", "voice") and len(sys.argv) < 4:

@@ -104,7 +104,7 @@ export function createTour({ say, facts, home, speaking }) {
   // ---- Where to press ----
   // The page dims except the card and the ball, and a finger taps one, then the other, until one of them is pressed.
   let unguide = () => {};
-  function guide(line) {
+  function guide(line, only = false) {
     unguide();
     const talk = document.getElementById("talk"), spot = el("div", "spot"), finger = el("div", "finger"), rings = [el("div", "ringat"), el("div", "ringat round")], tag = el("div", "fingertag");
     const parts = [spot, ...rings, finger, tag];
@@ -116,7 +116,7 @@ export function createTour({ say, facts, home, speaking }) {
       if (!at[0].width) return;
       spot.style.setProperty("--x", b.left + b.width / 2 + "px");
       spot.style.setProperty("--y", b.top + b.height / 2 + "px");
-      spot.style.setProperty("--r", b.width / 2 + 14 + "px");
+      spot.style.setProperty("--r", only ? "0px" : b.width / 2 + 14 + "px");
       rings.forEach((r, i) => { r.style.cssText = `left:${at[i].left - 6}px;top:${at[i].top - 6}px;width:${at[i].width + 12}px;height:${at[i].height + 12}px`; r.classList.toggle("on", i === on); });
       const x = on ? now.left + now.width / 2 : now.right - Math.min(54, now.width / 4), y = now.top + now.height * (on ? 0.62 : 0.6);
       finger.style.transform = `translate(${x}px, ${y}px)`;
@@ -125,7 +125,7 @@ export function createTour({ say, facts, home, speaking }) {
       tag.classList.toggle("on", on === 1);
     };
     place();
-    const follow = setInterval(place, 250), hop = setInterval(() => { on = 1 - on; place(); }, 2100);
+    const follow = setInterval(place, 250), hop = setInterval(() => { if (!only) { on = 1 - on; place(); } }, 2100);
     const pressed = (e) => { if (e.target.closest?.("#talk, .sayline, #textIn, .chip")) unguide(); };
     addEventListener("pointerdown", pressed, true);
     unguide = () => { clearInterval(follow); clearInterval(hop); removeEventListener("pointerdown", pressed, true); for (const p of parts) p.remove(); unguide = () => {}; };
@@ -177,6 +177,13 @@ export function createTour({ say, facts, home, speaking }) {
 
   return {
     play, stop, hush,
+    // The browser refused the microphone: the line does the same thing, so point only at that.
+    noMic() {
+      const line = step >= 0 && card?.querySelector(".sayline");
+      if (!line) return;
+      card.querySelector(".small").textContent = t("noMicCard");
+      later(() => { if (line.isConnected) guide(line, true); }, 350);
+    },
     // Every message from the server passes here; a step ends when its real result arrives.
     on(m) {
       if (step < 0) return;

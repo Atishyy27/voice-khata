@@ -579,7 +579,10 @@ async function press() {
   } catch (e) {
     held = tapped = false;
     log("mic_error", { code: e.name || "unknown" });
-    setStatus(t("allowMic"), "err");
+    // No microphone is not the end: show the lines to tap and the box to type in.
+    document.body.classList.add("talking");
+    setStatus(t("noMic"), "err");
+    tour.noMic();
     return;
   }
   if (!held && !tapped) return;
