@@ -42,9 +42,9 @@ const MULT_WORDS: Record<number, string> = {
 const FRAC_WORDS: Record<string, number> = {
   saadhe: 0.5, sadhe: 0.5, साढ़े: 0.5, साढे: 0.5,
   sawa: 0.25, सवा: 0.25,
-  paune: -0.25, पौने: -0.25,
+  paune: -0.25, pauna: -0.25, paun: -0.25, पौने: -0.25, पौना: -0.25, पौन: -0.25, sava: 0.25,
 };
-const HALF_WORDS: Record<string, number> = { dedh: 1.5, dhai: 2.5, डेढ़: 1.5, डेढ: 1.5, ढाई: 2.5 };
+const HALF_WORDS: Record<string, number> = { dedh: 1.5, derh: 1.5, dhai: 2.5, adhai: 2.5, arhai: 2.5, अढ़ाई: 2.5, डेढ़: 1.5, डेढ: 1.5, ढाई: 2.5 };
 
 const CURRENCY = new Set(["rupay", "rupaye", "rupaya", "rupiya", "rupee", "rupees", "rs", "रुपये", "रुपए", "रुपया", "रु"]);
 // Common Hindi words that are also number words; only count with a multiplier or currency word.
@@ -198,6 +198,26 @@ export function extractAmounts(text: string): number[] {
   }
   finish(run, undefined);
   return out;
+}
+
+// Every number in the words, small counts included ("do kilo" gives 2): used to check what a price was worked out from.
+export function numbersIn(text: string): Set<number> {
+  const src = text.replace(/[०-९]/g, (d) => String(d.charCodeAt(0) - 0x0966));
+  const all = new Set<number>(extractAmounts(text));
+  for (const raw of src.match(/\d+(?:,\d+)*(?:\.\d+)?|[\p{L}\p{M}]+/gu) ?? []) {
+    const t = classify(raw);
+    if (t.k === "num" || t.k === "digit" || t.k === "mult") all.add(t.v);
+  }
+  return all;
+}
+
+// The model names the sum, "3*32+40"; the working out is ours, and every number in it must have been said.
+export function workOut(calc: string | undefined, text: string): number | null {
+  const c = (calc ?? "").replace(/\s/g, "");
+  if (!/^\d+(\.\d+)?([*+]\d+(\.\d+)?)*$/.test(c)) return null;
+  const said = numbersIn(text);
+  if (said.size && !c.split(/[*+]/).every((n) => Number(n) === 1 || said.has(Number(n)))) return null;
+  return Math.round(c.split("+").reduce((s, part) => s + part.split("*").reduce((m, n) => m * Number(n), 1), 0));
 }
 
 export function extractAmount(text: string): number | null {

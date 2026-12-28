@@ -9,6 +9,7 @@ exports.totals = totals;
 exports.flow = flow;
 exports.running = running;
 exports.promiseDate = promiseDate;
+exports.lastWeekday = lastWeekday;
 exports.statementOf = statementOf;
 exports.packStatement = packStatement;
 exports.readStatement = readStatement;
@@ -146,8 +147,21 @@ function promiseDate(today, due) {
     const at = DAYS.indexOf(String(due?.weekday ?? "").slice(0, 3).toLowerCase());
     if (at >= 0)
         return (0, exports.addDays)(today, (at - new Date(today + "T00:00:00Z").getUTCDay() + 7) % 7 || 7);
+    // "agle mahine ki 5 tareekh": day 5, one month on. A day already gone this month means the next one.
+    const dom = Number(due?.dayOfMonth);
+    if (dom >= 1 && dom <= 31) {
+        const [y, m, d] = today.split("-").map(Number);
+        const ahead = Number(due.months) > 0 ? Math.min(3, Math.round(Number(due.months))) : dom < d ? 1 : 0;
+        const last = new Date(Date.UTC(y, m + ahead, 0)).getUTCDate();
+        return new Date(Date.UTC(y, m - 1 + ahead, Math.min(dom, last))).toISOString().slice(0, 10);
+    }
     const n = Math.round(Number(due?.inDays));
     return due?.inDays != null && n >= 0 && n <= 120 ? (0, exports.addDays)(today, n) : null;
+}
+// "pichle somvar": the last Monday before today.
+function lastWeekday(today, weekday) {
+    const at = DAYS.indexOf(String(weekday ?? "").slice(0, 3).toLowerCase());
+    return at < 0 ? null : (0, exports.addDays)(today, -((new Date(today + "T00:00:00Z").getUTCDay() - at + 7) % 7 || 7));
 }
 const validUpi = (s) => /^[A-Za-z0-9._-]{2,64}@[A-Za-z][A-Za-z0-9]{1,31}$/.test(String(s || ""));
 exports.validUpi = validUpi;

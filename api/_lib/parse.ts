@@ -10,32 +10,42 @@ const SARVAM_URL = "https://api.sarvam.ai/v2/chat/completions";
 // then to Gemini, each with its own quota. PARSE_MODELS (comma list) overrides the order for tests.
 const MODELS = ["sarvam-105b", "openai/gpt-oss-20b", "openai/gpt-oss-120b", "gemini-flash-lite-latest"];
 const GEMINI_URL = (m: string) => `https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`;
-const KINDS: IntentKind[] = ["add", "correct", "remove_last", "query_total", "query_today", "query_collect", "close_day", "promise", "clarify_answer", "other"];
-const KH_KINDS: KharchaKind[] = ["add", "correct", "settle", "query_owed", "query_today", "query_month", "query_category", "other"];
+const KINDS: IntentKind[] = ["add", "correct", "remove_last", "query_total", "query_today", "query_collect", "close_day", "promise", "settle", "query_history", "rename", "set_phone", "clarify_answer", "other"];
+const KH_KINDS: KharchaKind[] = ["add", "correct", "remove", "settle", "query_owed", "query_today", "query_month", "query_category", "other"];
 
 const RULES = `You turn one utterance from an Indian kirana shopkeeper into JSON for his credit ledger (khata).
 The utterance can be in any Indian language mixed with English. Reply with one JSON object only.
 
-{"kind": "add"|"correct"|"remove_last"|"query_total"|"query_today"|"query_collect"|"close_day"|"promise"|"clarify_answer"|"other",
- "entries": [{"name": string, "nameKey": string, "amount": number, "direction": "credit"|"payment", "dayOffset": number, "note": string}],
+{"kind": "add"|"correct"|"remove_last"|"query_total"|"query_today"|"query_collect"|"close_day"|"promise"|"settle"|"query_history"|"rename"|"set_phone"|"clarify_answer"|"other",
+ "entries": [{"name": string, "nameKey": string, "amount": number, "direction": "credit"|"payment", "dayOffset": number, "weekday"?: string, "note": string, "calc"?: string}],
+ "of"?: {"nameKey"?: string, "amount"?: number},
  "fix": {"amount"?: number, "name"?: string, "nameKey"?: string, "direction"?: "credit"|"payment"},
- "name": string, "nameKey": string, "due": {"inDays"?: number, "weekday"?: string}}
+ "name": string, "nameKey": string, "due": {"inDays"?: number, "weekday"?: string, "dayOfMonth"?: number, "months"?: number}, "days"?: number, "to"?: string, "phone"?: string}
 
 kind:
 - add: new entries. One utterance can hold several ("Ramesh ka 340 udhaar, kal 200 diya tha" is two entries).
   credit = the customer took goods on credit and owes more: udhaar, likho, baaki, le gaya, credit, ಸಾಲ, கடன், అప్పు.
+  "maine diye udhaar", "maine udhaar diya", "naya saman liya" = credit: the shop gave.
   payment = the customer paid money back: diya, diye, de gaya, jama, chukaya, wapas, paid, ಕೊಟ್ಟರು, கொடுத்தார்.
 - correct: fixes the entry just spoken. Starts with nahi, nahin, galat, no, not, sorry, or gives only a new value
   ("nahi, 430" -> {"kind":"correct","fix":{"amount":430}}; "nahi, Sita ka" -> fix.name/nameKey).
+  When he says whose entry or its old value, put that in "of", and only the new value in fix:
+  "Mohan ka 200 nahi 20 tha" -> {"kind":"correct","of":{"nameKey":"mohan","amount":200},"fix":{"amount":20}}.
 - remove_last: deletes the entry just spoken, with no new value: hata do, mita do, delete, cancel, remove it,
   "galat hai hata do", ಅಳಿಸಿ, ತೆಗೆದುಬಿಡಿ, நீக்கு, அழி, తీసేయి, తొలగించు. With a new value it is correct instead.
+  Whose entry or its amount, if said, goes in "of": "Sunita ki entry delete karo" -> {"kind":"remove_last","of":{"nameKey":"sunita"}}.
+- settle: a customer paid EVERYTHING owed and no amount is said: "sab chukta kar diya", "poora hisaab clear", "paid back everything",
+  "सगळे पैसे दिले", "ಎಲ್ಲಾ ಹಣ ಕೊಟ್ಟರು", "எல்லா பணமும் கொடுத்தார்". Put the customer in name/nameKey. Never use add with amount 0 for this.
+- query_history: wants to see or hear what a customer took and paid ("hisaab dikhao", "kab kab kya liya"). name/nameKey.
+- rename: change a customer's name. Old name in name/nameKey, new full name in "to".
+- set_phone: save a customer's phone number. name/nameKey and digits in "phone".
 - query_total: asks one customer's balance ("Ramesh ka total?", "kitna baaki hai").
-- query_today: asks today's total credit ("aaj kitna udhaar gaya").
+- query_today: asks how much credit went out: today ("aaj kitna udhaar gaya"), or a period with "days": this week 7, this month 30.
 - query_collect: asks whom to collect from ("aaj kis se paise lene hain", "kisko yaad dilana hai", "who owes me the most").
 - close_day: the shop is closing, or he asks for the whole day's account ("dukaan band", "aaj ka hisaab batao").
 - promise: a customer said when he WILL pay; no money came yet ("Anil ne kaha shukravar ko dega", "Sita parso degi").
   Put the customer in name/nameKey and the day in due: a named weekday -> {"weekday":"friday"} (English name),
-  otherwise {"inDays": n}: aaj 0, kal 1, parso 2, "agle hafte" 7, "pehli tareekh" is the days left if you know them, else 7.
+  a date of the month -> {"dayOfMonth":5}, with "months":1 for next month; otherwise {"inDays": n}: aaj 0, kal 1, parso 2, "agle hafte" 7.
   "diya", "de gaya" (past) is a payment, never a promise. If goods were also taken on credit in the same sentence, the
   kind is add, with the entry in entries and the promised day in due: "Sita ko 100 ka udhaar, parso degi" ->
   {"kind":"add","entries":[{"name":"Sita","nameKey":"sita","amount":100,"direction":"credit","dayOffset":0}],"due":{"inDays":2}}.
@@ -43,27 +53,33 @@ kind:
 - other: anything else.
 
 amount: whole rupees as a number, read exactly as said. Never add or change digits. If no amount was said, 0.
-dayOffset: 0 = today. kal with past tense (diya tha, gaya tha, liya tha) = -1. parso = -2. Unsure = 0.
+calc: ONLY when the total must be worked out from quantity and rate, or from several priced things for one customer. Write the sum,
+  do not solve it: "2 kilo cheeni 45 rupaye kilo" -> amount 0, calc "2*45". "3 packet doodh 32 wala aur ek bread 40" -> one entry, calc "3*32+40".
+dayOffset: 0 = today. kal with past tense (diya tha, gaya tha, liya tha) = -1. parso = -2. Unsure = 0. A past weekday ("pichle somvar") -> weekday "monday", dayOffset 0.
 note: a short summary (max 80 characters) of the reason or story given for that entry, in the words and script spoken ("shaadi ke liye kapda", "cheeni, chawal"). "" if none. Never put the amount or name in the note.
 name: the customer name as spoken. nameKey: the same name in lowercase Latin letters (ramesh, sita). If no customer name was said, leave both empty ("").
 If the spoken name is clearly one existing customer, use that customer's nameKey exactly. If it could be several
-(only a first name was said), use just the first name as nameKey. Never invent a surname.`;
+(only a first name was said), use just the first name as nameKey. Never invent a surname.
+If the person is only described ("udhar wale bhaiya", "woh lamba wala") and no name is said, leave name and nameKey empty: never pick a customer.`;
 
 const KHARCHA_RULES = `You turn one utterance from an Indian household (the mother who runs the house) into JSON for her
 spending tracker (kharcha). The utterance can be in any Indian language mixed with English. Reply with one JSON object only.
 
-{"kind": "add"|"correct"|"settle"|"query_owed"|"query_today"|"query_month"|"query_category"|"other",
- "items": [{"item": string, "amount": number, "category": string, "dayOffset": number, "note": string, "split"?: {"with": string, "myShare": number}}],
+{"kind": "add"|"correct"|"remove"|"settle"|"query_owed"|"query_today"|"query_month"|"query_category"|"other",
+ "items": [{"item": string, "amount": number, "category": string, "dayOffset": number, "note": string, "calc"?: string, "split"?: {"with": string, "myShare": number}}],
+ "of"?: string,
  "fix": {"item"?: string, "amount"?: number, "category"?: string},
  "category": string}
 
 kind:
 - add: new spending. One utterance can hold several items ("chai 20, auto 50, sabzi 120" is three items).
 - correct: fixes the item just spoken. Starts with nahi, nahin, galat, no, not, sorry, or gives only a new value.
-  "nahi, chai 25 thi" -> {"kind":"correct","fix":{"item":"chai","amount":25}}.
+  If the item is said, put it in "of": "nahi, chai 25 thi" -> {"kind":"correct","of":"chai","fix":{"amount":25}}.
+- remove: delete an entry ("aakhri wala hata do", "chai hata do"). The item, if said, goes in "of".
 - query_today: asks what was spent today ("aaj kitna kharcha hua").
 - settle: a friend gave back money ("Rahul ne 600 wapas diye", "Rahul paid me back 600"). "items": [{"item":"wapas","amount":600,
   "category":"other","dayOffset":0,"split":{"with":"Rahul","myShare":0}}].
+  "sab paise wapas de diye" (everything, no amount said) -> the same with amount 0.
 - query_owed: asks which friends still owe money ("kaun kaun paise dega", "Rahul kitna dega").
 - query_month: asks this month's total ("is mahine kitna").
 - query_category: asks the total for one kind of spending ("khane pe kitna" -> category "khana"). Put it in "category".
@@ -71,6 +87,7 @@ kind:
 
 item: the thing bought, short, in the words spoken (chai, auto, sabzi, dinner, doodh).
 amount: whole rupees as a number, read exactly as said. Never add or change digits.
+calc: only for quantity times rate; write the sum, do not solve it: "petrol 2 litre 105 wala" -> amount 0, calc "2*105".
 category: exactly one of: khana (chai, nashta, dinner, lunch, restaurant, snacks), rashan (atta, chawal, dal, cheeni, tel,
   masala, grocery), doodh-sabzi (doodh, dahi, sabzi, sabji, fal, paneer), ghar (bartan, saaban, repair, saman, safai),
   bijli-paani (bijli, light bill, paani, gas cylinder), phone-recharge (recharge, mobile, internet, wifi), safar (auto,
@@ -127,7 +144,7 @@ export async function callModel(system: string, text: string): Promise<CallResul
           model,
           messages,
           temperature: 0,
-          ...(sarvam ? { max_tokens: 400 } : { reasoning_effort: "low", max_completion_tokens: 400 }),
+          ...(sarvam ? { max_tokens: 500 } : { reasoning_effort: "low", max_completion_tokens: 400 }),
           response_format: { type: "json_object" },
         }),
         signal: AbortSignal.timeout(4000),
@@ -224,11 +241,18 @@ export function toIntent(raw: any): Intent {
       if (!d) continue;
       const off = Number(e?.dayOffset);
       const note = String(e?.note ?? "").trim().slice(0, 80);
-      entries.push({ name: k ? String(e.name || e.nameKey) : "", nameKey: k, amount: a ?? 0, direction: d, dayOffset: Number.isFinite(off) ? Math.max(-7, Math.min(0, Math.round(off))) : 0, ...(note ? { note } : {}) });
+      entries.push({ name: k ? String(e.name || e.nameKey) : "", nameKey: k, amount: a ?? 0, direction: d, dayOffset: Number.isFinite(off) ? Math.max(-60, Math.min(0, Math.round(off))) : 0, ...(e.weekday ? { weekday: String(e.weekday).slice(0, 12) } : {}), ...(note ? { note } : {}), ...(e.calc ? { calc: String(e.calc).slice(0, 80) } : {}) });
     }
     if (!entries.length) return { kind: "other" };
     intent.entries = entries;
   }
+  if ((kind === "correct" || kind === "remove_last") && raw.of && typeof raw.of === "object") {
+    const of = { ...(key(raw.of.nameKey || raw.of.name) ? { nameKey: key(raw.of.nameKey || raw.of.name) } : {}), ...(amount(raw.of.amount) ? { amount: amount(raw.of.amount) } : {}) };
+    if (Object.keys(of).length) intent.of = of;
+  }
+  if (kind === "query_today" && Number(raw.days) > 1) intent.days = Math.min(365, Math.round(Number(raw.days)));
+  if (kind === "rename") intent.to = String(raw.to ?? "").trim().slice(0, 60);
+  if (kind === "set_phone") intent.phone = String(raw.phone ?? "").replace(/\D/g, "").slice(0, 13);
   if (kind === "correct") {
     const f = raw.fix ?? {};
     const fix: NonNullable<Intent["fix"]> = {};
@@ -241,10 +265,11 @@ export function toIntent(raw: any): Intent {
   if ((kind === "promise" || kind === "add") && raw.due) {
     const day = String(raw.due.weekday ?? "").trim().toLowerCase();
     const n = Number(raw.due.inDays);
-    if (day) intent.due = { weekday: day };
+    if (Number(raw.due.dayOfMonth) >= 1) intent.due = { dayOfMonth: Number(raw.due.dayOfMonth), ...(Number(raw.due.months) > 0 ? { months: Number(raw.due.months) } : {}) };
+    else if (day) intent.due = { weekday: day };
     else if (raw.due.inDays != null && Number.isFinite(n)) intent.due = { inDays: n };
   }
-  if (kind === "query_total" || kind === "clarify_answer" || kind === "promise") {
+  if (["query_total", "clarify_answer", "promise", "settle", "query_history", "rename", "set_phone"].includes(kind)) {
     const k = key(raw.nameKey || raw.name);
     if (!k && kind === "clarify_answer") return { kind: "other" };
     intent.name = String(raw.name || raw.nameKey || ""); // empty: the customer open on the page, or the ledger asks
@@ -272,13 +297,15 @@ export function toKharchaIntent(raw: any): KharchaIntent {
     for (const e of Array.isArray(raw.items) ? raw.items : []) {
       const a = amount(e?.amount);
       const item = String(e?.item ?? "").trim().slice(0, 40);
-      if (!a || !item) continue;
+      const calc = e?.calc ? String(e.calc).slice(0, 80) : undefined;
+      if ((!a && !calc && kind !== "settle") || !item) continue;
       const off = Number(e?.dayOffset);
       const note = String(e?.note ?? "").trim().slice(0, 80);
-      const split = toSplit(e?.split, a);
+      const split = toSplit(e?.split, a ?? 0);
       items.push({
         item,
-        amount: a,
+        amount: a ?? 0,
+        ...(calc ? { calc } : {}),
         category: category(e?.category),
         dayOffset: Number.isFinite(off) ? Math.max(-7, Math.min(0, Math.round(off))) : 0,
         ...(note ? { note } : {}),
@@ -287,6 +314,9 @@ export function toKharchaIntent(raw: any): KharchaIntent {
     }
     return items.length ? { kind, items } : { kind: "other" };
   }
+  const named = String(raw?.of ?? "").trim().slice(0, 40);
+  const of = /aakhri|akhri|last|pichh?l|आखिरी|आख़िरी|पिछल/i.test(named) ? "" : named; // "the last one" names no item
+  if (kind === "remove") return { kind, ...(of ? { of } : {}) };
   if (kind === "correct") {
     const f = raw.fix ?? {};
     const fix: NonNullable<KharchaIntent["fix"]> = {};
@@ -295,7 +325,7 @@ export function toKharchaIntent(raw: any): KharchaIntent {
     if (amount(f.amount)) fix.amount = amount(f.amount);
     if (String(f.category ?? "").trim()) fix.category = category(f.category);
     if (!Object.keys(fix).length) return { kind: "other" };
-    return { kind, fix };
+    return { kind, fix, ...(of ? { of } : {}) };
   }
   if (kind === "query_category") return { kind, category: category(raw.category) };
   return { kind };

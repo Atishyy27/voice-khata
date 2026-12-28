@@ -579,7 +579,14 @@ function balancePhrase(p: Pack, name: string | null, bal: number): string {
 export function say(reply: Reply | KharchaReply, lang: string): string {
   const p = pack(lang);
   switch (reply.key) {
+    case "renamed":
+      return `${p.fixed} ${reply.name}`;
+    case "history":
+      return [balancePhrase(p, reply.name, reply.balance), ...reply.items.map((i) => fill(i.direction === "credit" ? p.crS : p.payS, { name: reply.name, amt: money(i.amount) }))].join(" ");
+    case "kh_removed":
+      return fill(p.removed, { name: reply.item, amt: money(reply.amount) });
     case "collect":
+    case "period":
     case "promised":
     case "closed":
       return sayCollect(reply, lang, money);

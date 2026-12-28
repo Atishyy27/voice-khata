@@ -1,4 +1,4 @@
-import { collect, daysBetween, promiseDate, totals, type MetaMap } from "./book";
+import { addDays, collect, daysBetween, lastWeekday, promiseDate, totals, type MetaMap } from "./book";
 import { extractAmount } from "./numbers";
 import type { Customer, Entry, Intent, ParsedEntry, SessionState, TurnResult, Op, Reply } from "./types";
 
@@ -48,17 +48,35 @@ function stripHonorifics(key: string): string {
   return toks.join(" ");
 }
 
+// The same name spelled two ways: Seeta and Sita, Laxmi and Lakshmi, Meena and Mina. Rita and Sita stay two people.
+export function sound(token: string): string {
+  return token
+    .replace(/ksh|x/g, "ks").replace(/ee|ii|y$/g, "i").replace(/oo|uu/g, "u").replace(/aa/g, "a").replace(/w/g, "v").replace(/ph/g, "f")
+    .replace(/([bcdgjkpt])h/g, "$1").replace(/sh/g, "s").replace(/(.)\1+/g, "$1").replace(/e/g, "i");
+}
+
+// Customers the name can mean. A surname that was said must fit: "Ramesh Gupta" is not Ramesh Sharma.
 export function matchCustomers(entries: Entry[], nameKey: string): Customer[] {
   const key = stripHonorifics(normKey(nameKey));
   const all = customers(entries);
   if (!key) return [];
   const exact = all.find((c) => stripHonorifics(c.nameKey) === key);
   if (exact) return [exact];
-  const first = firstToken(key);
-  const sameFirst = all.filter((c) => firstToken(c.nameKey) === first);
-  if (sameFirst.length) return sameFirst;
-  if (first.length >= 4) return all.filter((c) => levenshtein(firstToken(c.nameKey), first) <= 1);
-  return [];
+  const said = key.split(" ").map(sound);
+  return all.filter((c) => {
+    const has = c.nameKey.split(" ").map(sound);
+    return has[0] === said[0] && said.slice(1).every((t) => has.some((h) => h === t || (t.length >= 3 && h.startsWith(t))));
+  });
+}
+
+// Customers whose name is close but not the same. They are offered, never assumed.
+export function lookalikes(entries: Entry[], nameKey: string): Customer[] {
+  const first = sound(firstToken(stripHonorifics(normKey(nameKey))));
+  if (!first) return [];
+  return customers(entries).filter((c) => {
+    const has = sound(firstToken(c.nameKey));
+    return has === first || (first.length >= 3 && has.length >= 3 && levenshtein(has, first) <= 1);
+  }).slice(0, 3);
 }
 
 export function balance(entries: Entry[], nameKey: string): number {
@@ -157,7 +175,7 @@ function runAdd(state: SessionState, intent: Intent, ctx: Ctx, forced?: Customer
     return {
       ops: [],
       reply: { key: "ask_new_customer", names: [...fresh.values()] },
-      state: withState(state, { pending: { intent: { ...intent, entries: held }, candidates: [], ask: "new_customer" } }),
+      state: withState(state, { pending: { intent: { ...intent, entries: held }, candidates: fresh.size === 1 ? lookalikes(state.entries, [...fresh.keys()][0]) : [], ask: "new_customer" } }),
     };
   }
   const made: Entry[] = [];
@@ -169,7 +187,7 @@ function runAdd(state: SessionState, intent: Intent, ctx: Ctx, forced?: Customer
       nameKey: who.nameKey,
       amount: p.amount,
       direction: p.direction,
-      date: dateFromOffset(ctx.today, p.dayOffset),
+      date: (p.weekday && lastWeekday(ctx.today, p.weekday)) || dateFromOffset(ctx.today, p.dayOffset),
       at: ctx.now,
       ...(p.note ? { note: p.note } : {}),
     });
@@ -197,10 +215,22 @@ function runAdd(state: SessionState, intent: Intent, ctx: Ctx, forced?: Customer
   };
 }
 
+// The entry he means: the newest one that fits the person and amount he said, or the last one written if he said neither.
+function target(state: SessionState, of: Intent["of"]): Entry | undefined {
+  if (!of?.nameKey && !of?.amount) {
+    const id = [...state.lastIds].reverse().find((i) => state.entries.some((e) => e.id === i));
+    return state.entries.find((e) => e.id === id);
+  }
+  const who = of.nameKey ? new Set(matchCustomers(state.entries, of.nameKey).map((c) => c.nameKey)) : null;
+  return state.entries
+    .filter((e) => (!who || who.has(e.nameKey)) && (!of.amount || e.amount === of.amount))
+    .sort((a, b) => (a.date + a.at < b.date + b.at ? 1 : -1))[0];
+}
+
 function runCorrect(state: SessionState, intent: Intent): TurnResult {
-  const id = state.lastIds[state.lastIds.length - 1];
-  const target = state.entries.find((e) => e.id === id);
-  if (!target) return { ops: [], reply: { key: "nothing_to_fix" }, state: withState(state, { pending: undefined }) };
+  const target_ = target(state, intent.of);
+  const id = target_?.id ?? "";
+  if (!target_) return { ops: [], reply: { key: "nothing_to_fix" }, state: withState(state, { pending: undefined }) };
   const fix = intent.fix ?? {};
   const patch: Partial<Entry> = {};
   if (fix.amount !== undefined) patch.amount = fix.amount;
@@ -210,7 +240,7 @@ function runCorrect(state: SessionState, intent: Intent): TurnResult {
     patch.name = name;
     patch.nameKey = normKey(fix.nameKey || name);
   }
-  const updated: Entry = { ...target, ...patch };
+  const updated: Entry = { ...target_, ...patch };
   const entries = state.entries.map((e) => (e.id === id ? updated : e));
   return {
     ops: [{ op: "update", id, patch }],
@@ -225,15 +255,17 @@ function runCorrect(state: SessionState, intent: Intent): TurnResult {
   };
 }
 
-function runRemoveLast(state: SessionState): TurnResult {
-  const id = [...state.lastIds].reverse().find((i) => state.entries.some((e) => e.id === i));
-  const target = state.entries.find((e) => e.id === id);
-  if (!id || !target) {
+function runRemoveLast(state: SessionState, intent: Intent): TurnResult {
+  // Something is still being asked: "hata do" drops that, never an older entry.
+  if (state.pending) return { ops: [], reply: { key: "cancelled" }, state: withState(state, { pending: undefined }) };
+  const gone = target(state, intent.of);
+  const id = gone?.id;
+  if (!id || !gone) {
     return { ops: [], reply: { key: "nothing_to_remove" }, state: withState(state, { pending: undefined }) };
   }
   return {
     ops: [{ op: "remove", id }],
-    reply: { key: "removed", name: target.name, amount: target.amount, direction: target.direction },
+    reply: { key: "removed", name: gone.name, amount: gone.amount, direction: gone.direction },
     state: withState(state, {
       entries: state.entries.filter((e) => e.id !== id),
       lastIds: state.lastIds.filter((i) => i !== id),
@@ -255,6 +287,44 @@ function runTotal(state: SessionState, intent: Intent, forced?: Customer): TurnR
     ops: [],
     reply: { key: "total", name: r.c.name, balance: balance(state.entries, r.c.nameKey) },
     state: withState(state, { pending: undefined }),
+  };
+}
+
+// Things said about one customer as a whole: paid it all, show me, new name, phone number.
+function runCustomer(state: SessionState, intent: Intent, ctx: Ctx, forced?: Customer): TurnResult {
+  const spoken = intent.nameKey || intent.name || "";
+  if (!normKey(spoken)) return again(state);
+  const r = resolve(state.entries, spoken, forced);
+  if (r.kind === "many") return ask(state, intent, r.cs);
+  const cleared = withState(state, { pending: undefined });
+  if (r.kind === "none") return { ops: [], reply: { key: "unknown", name: intent.name || spoken }, state: cleared };
+  const { name, nameKey } = r.c;
+  const due = balance(state.entries, nameKey);
+  if (intent.kind === "settle") {
+    if (due <= 0) return { ops: [], reply: { key: "total", name, balance: due }, state: cleared };
+    return runAdd(cleared, { kind: "add", entries: [{ name, nameKey, amount: due, direction: "payment", dayOffset: 0 }] }, ctx, r.c);
+  }
+  if (intent.kind === "query_history") {
+    const items = state.entries.filter((e) => e.nameKey === nameKey).sort((a, b) => (a.date + a.at < b.date + b.at ? 1 : -1)).slice(0, 3)
+      .map((e) => ({ amount: e.amount, direction: e.direction }));
+    return { ops: [], reply: { key: "history", name, balance: due, items }, state: cleared, show: nameKey };
+  }
+  if (intent.kind === "set_phone") {
+    const digits = (intent.phone ?? "").replace(/^(91|0)(?=\d{10}$)/, "");
+    if (!/^[6-9]\d{9}$/.test(digits)) return again(state);
+    return { ops: [], reply: { key: "renamed", name: `${name}, ${digits}` }, state: cleared, meta: { nameKey, patch: { phone: digits } } };
+  }
+  const to = (intent.to ?? "").trim();
+  const toKey = normKey(to);
+  // Two customers must not become one by a rename.
+  if (!toKey || (toKey !== nameKey && customers(state.entries).some((c) => c.nameKey === toKey))) return again(state);
+  const patch = { name: to, nameKey: toKey };
+  const mine = state.entries.filter((e) => e.nameKey === nameKey);
+  return {
+    ops: mine.map((e) => ({ op: "update" as const, id: e.id, patch })),
+    reply: { key: "renamed", name: to },
+    state: { ...cleared, entries: state.entries.map((e) => (e.nameKey === nameKey ? { ...e, ...patch } : e)) },
+    meta: { nameKey: toKey, patch: { from: nameKey } },
   };
 }
 
@@ -369,7 +439,12 @@ export function applyIntent(state: SessionState, intent: Intent, ctx: Ctx): Turn
     case "correct":
       return runCorrect(state, intent);
     case "remove_last":
-      return runRemoveLast(state);
+      return runRemoveLast(state, intent);
+    case "settle":
+    case "query_history":
+    case "rename":
+    case "set_phone":
+      return runCustomer(state, intent, ctx);
     case "query_total":
       return runTotal(state, intent);
     case "query_collect":
@@ -379,6 +454,11 @@ export function applyIntent(state: SessionState, intent: Intent, ctx: Ctx): Turn
     case "promise":
       return runPromise(state, intent, ctx);
     case "query_today": {
+      if (intent.days) {
+        const from = addDays(ctx.today, 1 - intent.days);
+        const sum = (d: Entry["direction"]) => state.entries.reduce((s, e) => s + (e.direction === d && e.date >= from && e.date <= ctx.today ? e.amount : 0), 0);
+        return { ops: [], reply: { key: "period", days: intent.days, given: sum("credit"), got: sum("payment") }, state: withState(state, { pending: undefined }) };
+      }
       const { amount, count } = todayCredit(state.entries, ctx.today);
       return { ops: [], reply: { key: "today", amount, count }, state: withState(state, { pending: undefined }) };
     }
@@ -399,9 +479,15 @@ export function applyIntent(state: SessionState, intent: Intent, ctx: Ctx): Turn
       if (!pick) return help(state);
       const cleared = withState(state, { pending: undefined });
       const p = pending.intent;
+      // "New customer Rita?" answered with "Sita Devi": the entry was hers all along.
+      if (pending.ask === "new_customer") {
+        const known = (k: string) => matchCustomers(state.entries, k).length > 0;
+        return runAdd(cleared, { ...p, entries: p.entries?.map((e) => (known(e.nameKey) ? e : { ...e, name: pick.name, nameKey: pick.nameKey })) }, ctx);
+      }
       if (p.kind === "add") return runAdd(cleared, p, ctx, pick);
       if (p.kind === "query_total") return runTotal(cleared, p, pick);
       if (p.kind === "promise") return runPromise(cleared, p, ctx, pick);
+      if (["settle", "query_history", "rename", "set_phone"].includes(p.kind)) return runCustomer(cleared, p, ctx, pick);
       return help(cleared);
     }
     default:

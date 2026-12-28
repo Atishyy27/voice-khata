@@ -429,6 +429,23 @@ function onMessage(ev) {
       document.body.classList.remove("talking"); // the message is now on the customer page, next to Send
       views.heardReminder(remindKey, m.text);
       break;
+    case "choices": {
+      // Tap instead of saying it again: the people it could be, or a new customer.
+      const now = cur(), row = el("div", "choices");
+      const pick = (label, text) => { const b = el("button", "pill", label); b.type = "button"; b.onclick = () => { row.remove(); sendText(text); }; row.append(b); };
+      for (const name of m.known) pick(name, name);
+      if (m.fresh) { pick(t("newOne", { name: m.fresh }), "हाँ"); pick(t("dropIt"), "नहीं"); }
+      now.root.append(row);
+      scrollThread();
+      break;
+    }
+    case "show":
+      views.show(m.nameKey);
+      break;
+    case "meta":
+      // A rename carries the old key, so a promise or phone number moves along.
+      allMeta().then((all) => patchMeta(m.nameKey, m.patch.from ? { ...all.find((x) => x.nameKey === m.patch.from), nameKey: m.nameKey } : m.patch)).then(() => views.refresh());
+      break;
     case "promise": {
       const now = cur();
       patchMeta(m.nameKey, { promise: m.promise }).then(() => views.spokeOf(m.nameKey));

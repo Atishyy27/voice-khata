@@ -1,4 +1,5 @@
 import { dateFromOffset } from "./ledger";
+import { skeleton } from "./spoken";
 import { consumed, friends, isBack, personKey } from "./paisa";
 import type { Expense, KharchaIntent, KharchaItem, KharchaOp, KharchaReply } from "./types";
 
@@ -70,6 +71,9 @@ function add(state: KharchaState, intent: KharchaIntent, ctx: KharchaCtx): Kharc
 function settle(state: KharchaState, intent: KharchaIntent, ctx: KharchaCtx): KharchaResult {
   const it = intent.items?.[0];
   if (!it?.split) return help(state);
+  const owedNow = friends(state.expenses).find((f) => f.key === personKey(it.split!.with))?.owes ?? 0;
+  if (!it.amount) it.amount = owedNow; // "sab paise wapas": all of it
+  if (!(it.amount > 0)) return { ops: [], reply: { key: "kh_owed", items: [] }, state };
   const known = friends(state.expenses).find((f) => f.key === personKey(it.split!.with));
   const entry: Expense = { ...make(it, ctx), category: "wapas", split: { with: known?.name ?? it.split.with, myShare: 0 } };
   const expenses = [...state.expenses, entry];
@@ -77,13 +81,35 @@ function settle(state: KharchaState, intent: KharchaIntent, ctx: KharchaCtx): Kh
   return { ops: [{ op: "add", entry }], reply: { key: "kh_settled", name: entry.split!.with, amount: entry.amount, owes }, state: { expenses, lastIds: [entry.id] } };
 }
 
+// The entry he means: the newest one with that item, or the last one written if he named none.
+function meant(state: KharchaState, item?: string): Expense | undefined {
+  const words = (item ?? "").split(/\s+/).map(skeleton).filter((w) => w.length >= 1);
+  if (!words.length) return state.expenses.find((e) => e.id === state.lastIds[state.lastIds.length - 1]) ?? state.expenses.at(-1);
+  return [...state.expenses].sort((a, b) => (a.date + a.at < b.date + b.at ? 1 : -1)).find((e) => {
+    const has = e.item.split(/\s+/).map(skeleton);
+    return !isBack(e) && words.some((w) => has.includes(w));
+  });
+}
+
+function remove(state: KharchaState, intent: KharchaIntent): KharchaResult {
+  const gone = meant(state, intent.of);
+  if (!gone) return { ops: [], reply: { key: "kh_nothing" }, state };
+  return {
+    ops: [{ op: "remove", id: gone.id }],
+    reply: { key: "kh_removed", item: gone.item, amount: gone.amount },
+    state: { expenses: state.expenses.filter((e) => e.id !== gone.id), lastIds: state.lastIds.filter((i) => i !== gone.id) },
+  };
+}
+
 function correct(state: KharchaState, intent: KharchaIntent, ctx: KharchaCtx): KharchaResult {
-  const id = state.lastIds[state.lastIds.length - 1];
-  const target = state.expenses.find((e) => e.id === id);
+  const named = intent.of || intent.fix?.item;
+  const byName = named ? meant(state, named) : undefined;
+  const target = byName ?? (intent.of ? undefined : meant({ ...state, expenses: state.expenses.filter((e) => state.lastIds.includes(e.id)) }));
+  const id = target?.id ?? "";
   if (!target) return { ops: [], reply: { key: "kh_nothing" }, state };
   const fix = intent.fix ?? {};
   const patch: Partial<Expense> = {};
-  if (fix.item) patch.item = fix.item;
+  if (fix.item && !byName) patch.item = fix.item;
   if (fix.category) patch.category = fix.category;
   if (fix.amount !== undefined) {
     patch.amount = fix.amount;
@@ -111,6 +137,8 @@ export function applyKharcha(state: KharchaState, intent: KharchaIntent, ctx: Kh
   switch (intent.kind) {
     case "add":
       return add(state, intent, ctx);
+    case "remove":
+      return remove(state, intent);
     case "settle":
       return settle(state, intent, ctx);
     case "query_owed":

@@ -30,7 +30,7 @@ export interface Expense {
   split?: Split;
 }
 
-export type KharchaKind = "add" | "correct" | "settle" | "query_owed" | "query_today" | "query_month" | "query_category" | "other";
+export type KharchaKind = "add" | "correct" | "remove" | "settle" | "query_owed" | "query_today" | "query_month" | "query_category" | "other";
 
 export interface KharchaItem {
   item: string;
@@ -39,16 +39,18 @@ export interface KharchaItem {
   dayOffset: number;
   note?: string;
   split?: Split;
+  calc?: string;
 }
 
 export interface KharchaIntent {
   kind: KharchaKind;
   items?: KharchaItem[];
   fix?: { item?: string; amount?: number; category?: string };
+  of?: string; // the item meant, when he says it
   category?: string;
 }
 
-export type KharchaOp = { op: "add"; entry: Expense } | { op: "update"; id: string; patch: Partial<Expense> };
+export type KharchaOp = { op: "add"; entry: Expense } | { op: "update"; id: string; patch: Partial<Expense> } | { op: "remove"; id: string };
 
 export type KharchaReply =
   | { key: "kh_added"; items: { item: string; amount: number; myShare?: number; with?: string }[]; todayTotal: number }
@@ -58,6 +60,7 @@ export type KharchaReply =
   | { key: "kh_category"; category: string; amount: number }
   | { key: "kh_settled"; name: string; amount: number; owes: number }
   | { key: "kh_owed"; items: { name: string; owes: number }[] }
+  | { key: "kh_removed"; item: string; amount: number }
   | { key: "kh_nothing" }
   | { key: "kh_help" };
 
@@ -67,10 +70,12 @@ export interface ParsedEntry {
   amount: number; // 0 = not said yet: the ledger asks for it instead of writing
   direction: Direction;
   dayOffset: number; // 0 today, -1 kal (yesterday), -2 parso
+  weekday?: string; // "pichle somvar": the last such day
   note?: string;
+  calc?: string; // "2*45": how the amount is made up, worked out by our code
 }
 
-export type IntentKind = "add" | "correct" | "remove_last" | "query_total" | "query_today" | "query_collect" | "close_day" | "promise" | "clarify_answer" | "other";
+export type IntentKind = "add" | "correct" | "remove_last" | "query_total" | "query_today" | "query_collect" | "close_day" | "promise" | "settle" | "query_history" | "rename" | "set_phone" | "clarify_answer" | "other";
 
 export interface Intent {
   kind: IntentKind;
@@ -78,7 +83,11 @@ export interface Intent {
   fix?: { amount?: number; name?: string; nameKey?: string; direction?: Direction };
   name?: string;
   nameKey?: string;
-  due?: { inDays?: number; weekday?: string }; // promise: the day the customer said
+  due?: { inDays?: number; weekday?: string; dayOfMonth?: number; months?: number }; // promise: the day the customer said
+  of?: { name?: string; nameKey?: string; amount?: number }; // correct, remove: which entry, when he says
+  days?: number; // query_today over the last few days
+  to?: string; // rename
+  phone?: string;
 }
 
 export interface Customer {
@@ -97,6 +106,9 @@ export interface PromiseNote {
 export type CollectReply =
   | { key: "collect"; items: { name: string; amount: number; days: number; promised: boolean }[] }
   | { key: "promised"; name: string; amount: number; days: number }
+  | { key: "history"; name: string; balance: number; items: { amount: number; direction: Direction }[] }
+  | { key: "period"; days: number; given: number; got: number }
+  | { key: "renamed"; name: string }
   | { key: "closed"; given: number; got: number; due: number; first?: string };
 
 export interface Pending {
@@ -135,4 +147,6 @@ export interface TurnResult {
   reply: Reply;
   state: SessionState;
   promise?: PromiseNote;
+  show?: string; // open this customer on the page
+  meta?: { nameKey: string; patch: Record<string, string> };
 }
