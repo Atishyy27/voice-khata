@@ -318,3 +318,5 @@ main:not([hidden]) { display: grid; grid-template-columns: repeat(6, minmax(0, 1
 .press { display: grid; gap: 12px; margin: 0 0 20px; padding: 0; list-style: none; } .press a { display: grid; gap: 4px; padding: 16px 20px; border-radius: 20px; background: #fff; color: #17182b; text-decoration: none; box-shadow: 0 8px 28px -14px rgb(38 40 155 / 0.35); transition: transform 180ms var(--spring); } .press a:active { transform: scale(0.98); } .press span { font-size: 1.1875rem; font-weight: 600; } .press b { font-weight: 500; color: #3c43b8; } .press p { margin: 6px 20px 0; } @media (hover: hover) { .press a:hover { transform: translateY(-2px); } }
 .scores .num { white-space: nowrap; font-weight: 600; } .judges h3 { margin: 24px 0 8px; }
 .agree { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 24px 0; } .agree h2, .agree p { flex: 1 0 100%; margin: 0; } .agree .yes { background: #d6f0dc; color: #1c6b33; }
+table.khata.models td { text-align: left; font-weight: 400; } table.khata.models td:first-child { width: 7.5em; white-space: nowrap; font-weight: 600; }
+.judges p a { color: #3c43b8; }
