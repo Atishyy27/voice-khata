@@ -1,9 +1,10 @@
 import { readBackup, toCsv, validUpi } from "./book.mjs";
 import { DEMO_SHOP } from "./demo.mjs";
 import { niceDate, paintText, screenLang, setScreenLang, t } from "./i18n.js";
+import { flush, logging, setContext, setLogging, track as log, visit } from "./track.js";
 import { createPlayer } from "./player.js";
 import { allEntries, allMeta, applyOps, patchMeta, replaceAll, resetDemo, todayIST, useShop } from "./store.js";
-import { applyPrefs, buzz, chime, el, money, WIDE } from "./kit.js";
+import { applyPrefs, buzz, chime, el, money, setPref, toggles, WIDE } from "./kit.js";
 import { createOrb } from "./orb.js";
 import { openScan } from "./scan.js";
 import { createViews } from "./views.js";
@@ -35,7 +36,6 @@ const TIERS = [["native", ""], ["beta", "beta"], ["exp", "exp"]];
 const LANG_KEY = "vk-lang";
 const greetedKey = () => "vk-greeted-" + lang; // per language: the AI disclosure is owed again in a new language
 const TAIL_MS = 150; // keep sending briefly after release so the last syllable is not cut
-const LOG_MAX = 50;
 const MAX_TURNS = 30;
 const TEXT_MAX = 300;
 const $ = (id) => document.getElementById(id);
@@ -83,11 +83,9 @@ let revealTimer = 0;
 let shownWords = [];
 let queue = [];
 let turn = null; // latest chat turn: { root, user, bot, reply, badge, cards, typed }
-const logQueue = [];
 let remindKey = null; // whose reminder is being spoken
-const BOOK_KEY = "vk-book";
-let book = localStorage.getItem(BOOK_KEY) === "mine" ? "mine" : "shop";
-const mode = () => (book === "mine" ? "kharcha" : "khata");
+const TABS = ["today", "customers", "reports", "money", "settings"];
+const mode = () => (views.tab() === "money" ? "kharcha" : "khata");
 const views = createViews({ onScan: (sample) => openScan({ sample, lang, toast, changed: async () => { await views.refresh(); connect(); } }), say: (line) => sendText(line), onOpen: (nameKey) => { send({ t: "open", nameKey }); if (nameKey) log("view", { to: "customer" }); paintTries(); }, shop, onRemind, onClose, onAsked: (nameKey) => send({ t: "asked", nameKey }), toast });
 
 const orb = createOrb($("orb"), () => (talking ? level : player ? player.level() : 0));
@@ -141,16 +139,6 @@ function meter(buf) {
 
 function send(obj) {
   if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(obj));
-}
-
-function log(ev, data = {}) {
-  const obj = { t: "log", ev, ...data };
-  if (ws && ws.readyState === WebSocket.OPEN) send(obj);
-  else if (logQueue.length < LOG_MAX) logQueue.push(obj);
-}
-
-function flushLog() {
-  while (logQueue.length && ws && ws.readyState === WebSocket.OPEN) send(logQueue.shift());
 }
 
 // ---- Chat thread ----
@@ -314,7 +302,7 @@ function connect() {
       () => setStatus(t("noServer"), "err"), 8000);
     const [entries, meta] = await Promise.all([allEntries(), allMeta()]);
     if (sock === ws && sock.readyState === WebSocket.OPEN) {
-      sock.send(JSON.stringify({ t: "hello", lang, entries, meta, mode: mode(), open: views.open() || "", greeted: sessionStorage.getItem(greetedKey()) === "1" }));
+      sock.send(JSON.stringify({ t: "hello", visit: logging() ? visit : undefined, lang, entries, meta, mode: mode(), open: views.open() || "", greeted: sessionStorage.getItem(greetedKey()) === "1" }));
       log("ws_open");
     }
   };
@@ -362,7 +350,6 @@ function onMessage(ev) {
       retryMs = 500;
       attempts = 0;
       log("ready", { ms: Math.round(performance.now() - openedAt) });
-      flushLog();
       if (!talking) setIdle();
       if (ctx && sessionStorage.getItem(greetedKey()) !== "1") send({ t: "greet" });
       if (pendingText) {
@@ -440,6 +427,21 @@ function onMessage(ev) {
       const pick = (label, text) => { const b = el("button", "pill", label); b.type = "button"; b.onclick = () => { row.remove(); sendText(text); }; row.append(b); };
       for (const name of m.known) pick(name, name);
       if (m.fresh) { pick(t("newOne", { name: m.fresh }), "हाँ"); pick(t("dropIt"), "नहीं"); }
+      now.root.append(row);
+      scrollThread();
+      break;
+    }
+    case "app":
+      appAct(m);
+      break;
+    case "hint": {
+      // Not understood: show what works, and let him send the sentence if he wants it fixed.
+      const now = cur(), row = el("div", "choices"), said = now.user.textContent;
+      for (const line of triesNow().slice(0, 3)) { const b = el("button", "chip", line); b.type = "button"; b.lang = "hi"; b.onclick = () => sendText(line); row.append(b); }
+      const tell = el("button", "chip tell", t("sendLine"));
+      tell.type = "button";
+      tell.onclick = () => { send({ t: "report", text: said }); tell.replaceWith(el("p", "small", t("lineSent"))); };
+      row.append(tell);
       now.root.append(row);
       scrollThread();
       break;
@@ -678,6 +680,8 @@ function pickLang(code) {
   localStorage.setItem(LANG_KEY, code);
   $("langbtn").textContent = nativeName(code);
   $("langbtn").lang = code;
+  $("langbtn2").textContent = nativeName(code);
+  setContext({ lang: code });
   for (const b of document.querySelectorAll("#langs button")) b.setAttribute("aria-pressed", String(b.lang === code));
   if (changed || !ws) connect();
 }
@@ -700,7 +704,7 @@ function buildPicker() {
   }
   for (const b of $("screens").children) b.setAttribute("aria-pressed", String(b.dataset.screen === screenLang()));
 }
-$("langbtn").onclick = () => { $("picker").showModal(); log("picker_shown", { reason: "tap" }); };
+$("langbtn2").onclick = $("langbtn").onclick = () => { $("picker").showModal(); log("picker_shown", { reason: "tap" }); };
 for (const b of $("screens").children) b.onclick = () => { setScreenLang(b.dataset.screen); paintAll(); };
 
 // ---- Shop sheet: name, UPI, exports, backup ----
@@ -712,13 +716,15 @@ const save = (name, type, text) => {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 };
-$("shopbtn").onclick = () => {
+function fillShop() {
   $("fName").value = shop().name || "";
   $("fUpi").value = shop().upi || "";
   $("restoreAsk").hidden = true;
   upiState(true);
-  $("shop").showModal();
-};
+  $("logOn").setAttribute("aria-checked", String(logging()));
+  $("looks").replaceChildren(toggles());
+}
+$("logOn").onclick = () => { const on = !logging(); if (!on) flush(); setLogging(on); $("logOn").setAttribute("aria-checked", String(on)); };
 function upiState(ok) {
   $("fUpi").setAttribute("aria-invalid", String(!ok));
   $("upiHint").textContent = t(ok ? "upiHint" : "upiBad");
@@ -731,7 +737,6 @@ $("shopForm").onsubmit = (e) => {
   upiState(true);
   localStorage.setItem(SHOP_KEY, JSON.stringify({ name: $("fName").value.trim(), upi }));
   toast(t("saved"));
-  $("shop").close();
   paintAll();
 };
 $("csv").onclick = async () => save(`khata-${todayIST()}.csv`, "text/csv", "\ufeff" + toCsv(await allEntries()));
@@ -744,7 +749,7 @@ $("file").onchange = async () => {
   if (!file) return;
   const data = readBackup(await file.text());
   if (!data) return toast(t("badFile"));
-  const put = async () => { await replaceAll(data); $("shop").close(); toast(t("restored")); await views.show(null); connect(); };
+  const put = async () => { await replaceAll(data); toast(t("restored")); await views.show(null); connect(); };
   const have = (await allEntries()).length;
   if (!have) return put();
   $("restoreAsk").hidden = false;
@@ -784,17 +789,8 @@ addEventListener("keyup", (e) => {
 });
 document.addEventListener("visibilitychange", () => { if (document.hidden) release(); });
 
-addEventListener("error", (e) => {
-  log("js_error", { msg: String(e.message || "").slice(0, 120), line: e.lineno || 0 });
-});
-addEventListener("unhandledrejection", (e) => {
-  const r = e.reason;
-  log("js_error", { msg: String((r && r.message) || r || "").slice(0, 120), line: 0 });
-});
-
 $("reset").onclick = async () => {
   await resetDemo();
-  $("shop").close();
   await views.show(null);
   retryMs = 500;
   connect();
@@ -802,10 +798,14 @@ $("reset").onclick = async () => {
 
 // ---- The two books: the shop's khata and my own money ----
 
+function triesNow() {
+  if (views.open()) return t("triesOne");
+  return t({ money: "triesMine", reports: "triesReports", settings: "triesSettings" }[views.tab()] || "tries");
+}
 function paintTries() {
   const box = document.querySelector("#intro .tries");
   box.textContent = "";
-  for (const line of t(book === "mine" ? "triesMine" : views.open() ? "triesOne" : "tries")) {
+  for (const line of triesNow()) {
     const b = el("button", "chip", line);
     b.type = "button";
     b.lang = "hi";
@@ -813,36 +813,50 @@ function paintTries() {
     box.append(b);
   }
 }
-function paintBook() {
-  $("shopBook").hidden = book !== "shop";
-  $("mine").hidden = book !== "mine";
-  $("tabShop").setAttribute("aria-selected", String(book === "shop"));
-  $("tabMine").setAttribute("aria-selected", String(book === "mine"));
+function setTab(next, tell = true) {
+  if (!TABS.includes(next)) return;
+  const was = mode();
+  document.body.classList.toggle("in-settings", next === "settings");
+  for (const b of document.querySelectorAll("[data-tab]")) b.setAttribute("aria-selected", String(b.dataset.tab === next));
+  setContext({ page: next });
+  log("view", { to: next });
+  const done = views.go(next);
+  if (tell && mode() !== was) send({ t: "mode", mode: mode() });
   paintTries();
+  history.replaceState(null, "", "#" + next);
+  return done;
 }
-function setBook(next) {
-  if (next === book) return;
-  book = next;
-  localStorage.setItem(BOOK_KEY, book);
-  send({ t: "mode", mode: mode() });
-  paintBook();
-  views.refresh();
-  log("view", { to: book });
-  scrollTo(0, 0);
+for (const b of document.querySelectorAll("[data-tab]")) b.onclick = () => { buzz(); setTab(b.dataset.tab); };
+
+// The assistant's hands: whatever is asked for, from any page.
+async function appAct(m) {
+  if (m.do === "go") return setTab(m.to, false);
+  if (m.do === "set") { setPref(m.what, m.on); return log("toggle", { what: m.what, on: m.on }); }
+  if (m.do === "language") return setTimeout(() => pickLang(m.lang), 1800); // after the answer in the old language
+  if (m.do === "export") return $("csv").click();
+  if (m.do === "scan") { await setTab("customers"); return views.point(".w-scan"); } // a browser opens the camera only on a real tap
+  if (m.do === "remind") {
+    const c = (await allEntries()).find((e) => e.nameKey === m.nameKey);
+    if (!c) return;
+    turn?.root.remove();
+    turn = null;
+    await views.show(m.nameKey);
+    const meta = (await allMeta()).find((x) => x.nameKey === m.nameKey);
+    onRemind({ key: m.nameKey, name: c.name }, meta?.lang || "hi-IN");
+  }
 }
-$("tabShop").onclick = () => setBook("shop");
-$("tabMine").onclick = () => setBook("mine");
 
 // ---- Start ----
 
 applyPrefs();
-addEventListener("pagehide", () => log("left", { reason: views.open() ? "customer" : book, to: $("status").className || "idle" }));
+
 
 function paintAll() {
   paintText();
   buildPicker();
   if (matchMedia("(pointer: fine)").matches && WIDE.matches) $("hint").textContent = t("hintKey");
   $("shopName").textContent = shop().name || "Voice Khata";
+  fillShop();
   $("sample").hidden = !isDemo;
   $("demoNote").hidden = !isDemo;
   $("shopForm").hidden = isDemo;
@@ -850,12 +864,13 @@ function paintAll() {
   $("restore").hidden = isDemo;
   $("otherShop").textContent = t(isDemo ? "mine" : "demoOpen");
   $("otherShop").href = isDemo ? "/app" : "/app?shop=demo";
-  paintBook();
+  paintTries();
   if (ready && !talking) setIdle();
   return views.refresh();
 }
 
 setStatus(t("connecting"));
-paintAll();
+const first = location.hash.slice(1);
+paintAll().then(() => setTab(TABS.includes(first) ? first : "today", false));
 log("page_load", { standalone: matchMedia("(display-mode: standalone)").matches, w: innerWidth });
 pickLang(lang);

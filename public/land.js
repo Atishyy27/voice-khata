@@ -1,42 +1,64 @@
-import { collect } from "/book.mjs";
+import { AGE_BANDS, collect, customersOf, totals } from "/book.mjs";
 import { demoShop } from "/demo.mjs";
+import { niceDate, t } from "/i18n.js";
+import { button, calm, el } from "/kit.js";
 import { createOrb } from "/orb.js";
+import { LINES } from "/reminders.mjs";
+import { setContext, track } from "/track.js";
+import * as W from "/widgets.js";
 
-// The ball "hears" each sample line in turn.
-const LINES = [["hi", "“रमेश का तीन सौ चालीस उधार”"], ["kn", "“ರಮೇಶ್‌ಗೆ ಮುನ್ನೂರ ನಲವತ್ತು ಸಾಲ”"], ["ta", "“ரமேஷுக்கு முந்நூற்று நாற்பது கடன்”"], ["en", "“Ramesh, three forty udhaar”"], ["hi", "“आज किस से पैसे माँगूँ?”"]];
-let said = 0;
-const orb = createOrb(document.getElementById("bigorb"), () => { const s = (performance.now() - said) / 1000; return s < 1.6 ? 0.35 + 0.35 * Math.abs(Math.sin(s * 9)) * Math.sin((s / 1.6) * Math.PI) : 0; });
-let turnNo = 0;
-function next() {
-  said = performance.now();
-  orb.set("speak");
-  const [lang, text] = LINES[turnNo++ % LINES.length];
-  const p = document.getElementById("cycle"), w = document.createElement("span");
-  p.lang = lang;
-  w.textContent = text;
-  p.replaceChildren(w);
-  setTimeout(() => orb.set("idle"), 1700);
-}
-next();
-if (!matchMedia("(prefers-reduced-motion: reduce)").matches) setInterval(next, 3400);
-
+setContext({ page: "home", lang: "" });
+track("land", { w: innerWidth, h: innerHeight });
 const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
 const { entries, meta } = demoShop(today);
-const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; n.textContent = text ?? ""; return n; };
-const money = (n) => "₹" + new Intl.NumberFormat("en-IN").format(n);
-const face = (name) => { const n = el("span", "face f" + ([...name].reduce((a, ch) => a + ch.codePointAt(0), 0) % 4), name.split(" ").map((w) => w[0]).join("")); n.setAttribute("aria-hidden", "true"); return n; };
-const date = (d) => new Date(d + "T00:00:00Z").toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "UTC" });
-for (const c of collect(entries, Object.fromEntries(meta.map((m) => [m.nameKey, m])), today).ask.slice(0, 4)) {
-  const li = el("li"), row = el("div", "row"), who = el("span", "who");
-  who.append(el("span", "name", c.name), el("span", c.why === "promise_due" ? "why late" : "why", c.why === "promise_due" ? `Promised to pay by ${date(c.promise.date)}` : `Unpaid for ${c.days} days`));
-  row.append(face(c.name), who, el("span", "amt", money(c.balance)));
-  li.append(row);
-  document.getElementById("live").append(li);
+const khata = entries.filter((e) => e.book !== "kharcha");
+const byKey = Object.fromEntries(meta.map((m) => [m.nameKey, m]));
+const ranked = collect(khata, byKey, today), sums = totals(khata, byKey, today);
+void AGE_BANDS; void customersOf;
+const app = () => { location.href = "/app?shop=demo"; };
+
+// The ball hears a line, and the khata writes it.
+const SAID = [
+  ["hi", "“मोहन का तीन सौ चालीस उधार”", "Mohan Verma", 340, "credit"], ["kn", "“ವೆಂಕಟೇಶ್ ಇನ್ನೂರು ಕೊಟ್ಟರು”", "Venkatesh Rao", 200, "payment"],
+  ["ta", "“மீனா நூற்றைம்பது கடன்”", "Meena Kumari", 150, "credit"], ["en", "“Lakshmi paid five hundred”", "Lakshmi Reddy", 500, "payment"], ["hi", "“फ़रीदा का दो सौ दस उधार”", "Farida Khan", 210, "credit"],
+];
+let said = -9999, turn = 0;
+const orb = createOrb(document.getElementById("bigorb"), () => { const s = (performance.now() - said) / 1000; return s < 1.7 ? (0.3 + 0.4 * Math.abs(Math.sin(s * 9))) * Math.sin((s / 1.7) * Math.PI) : 0; });
+const written = khata.slice(-4);
+const bookbox = document.getElementById("bookbox");
+bookbox.append(W.book(written));
+function next() {
+  const [lang, text, name, amount, direction] = SAID[turn++ % SAID.length];
+  const p = document.getElementById("cycle"), w = el("span", "", text);
+  said = performance.now();
+  orb.set("listen");
+  p.lang = lang;
+  p.replaceChildren(w);
+  setTimeout(() => {
+    orb.set("speak");
+    written.push({ id: "land-" + turn, name, nameKey: name.toLowerCase(), amount, direction, date: today, at: new Date().toISOString() });
+    if (written.length > 6) written.shift();
+    bookbox.replaceChildren(W.book(written));
+  }, 1500);
+  setTimeout(() => orb.set("idle"), 3000);
 }
-for (const e of entries.filter((x) => x.nameKey === "anil yadav").reverse()) {
-  const tr = el("tr"), first = el("td"), pay = e.direction === "payment", q = el("q", "", e.said);
-  q.lang = "hi";
-  first.append(el("span", "day", date(e.date)), q);
-  tr.append(first, el("td", "num", pay ? "" : money(e.amount)), el("td", "num", pay ? money(e.amount) : ""));
-  document.getElementById("proof").append(tr);
+next();
+if (!calm.matches) setInterval(() => { if (!document.hidden) next(); }, 4600);
+
+// Working parts of the app.
+const reason = (c) => t("why_" + c.why, { n: c.days, d: c.promise ? niceDate(c.promise.date) : "" });
+let band = null;
+const board = document.getElementById("board");
+const paint = () => board.replaceChildren(W.deck(ranked.ask, reason, app), W.ring(sums.bands, sums.due, band, (i) => { band = i; paint(); }), W.slider(ranked.ask, sums.due), W.scanTile(app));
+paint();
+
+const NAMES = { "hi-IN": "हिन्दी", "en-IN": "English", "bn-IN": "বাংলা", "gu-IN": "ગુજરાતી", "kn-IN": "ಕನ್ನಡ", "ml-IN": "മലയാളം", "mr-IN": "मराठी", "or-IN": "ଓଡ଼ିଆ", "pa-IN": "ਪੰਜਾਬੀ", "ta-IN": "தமிழ்", "te-IN": "తెలుగు" };
+const line = document.getElementById("rline"), grid = document.getElementById("rlangs");
+function speakIn(code) {
+  const s = el("span", "", LINES[code]);
+  line.lang = code;
+  line.replaceChildren(s);
+  for (const b of grid.children) b.setAttribute("aria-pressed", String(b.lang === code));
 }
+for (const code of Object.keys(LINES)) { const b = button("", NAMES[code], () => speakIn(code)); b.lang = code; grid.append(b); }
+speakIn("kn-IN");

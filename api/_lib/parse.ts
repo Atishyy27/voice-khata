@@ -1,22 +1,24 @@
 import { keyFault, keyOrder, restKey } from "./keys";
+import { track } from "./telemetry";
 import { CATEGORIES } from "./kharcha";
+import { isLang } from "./languages";
 import type {
-  Customer, Direction, Intent, IntentKind, KharchaIntent, KharchaItem, KharchaKind, ParsedEntry, Pending, Split,
+  AppAct, Customer, Direction, Intent, IntentKind, KharchaIntent, KharchaItem, KharchaKind, ParsedEntry, Pending, Split,
 } from "./types";
 
 const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
 const SARVAM_URL = "https://api.sarvam.ai/v2/chat/completions";
-// Sarvam 105B reads the turn; the rest are fallbacks. Groq's free tier caps gpt-oss-20b at 8,000 tokens a minute (about 9 turns), so a fast demo spills to 120b and
+// Sarvam 105B reads the turn, with a second try for a dropped call; the rest are fallbacks. Groq's free tier caps gpt-oss-20b at 8,000 tokens a minute (about 9 turns), so a fast demo spills to 120b and
 // then to Gemini, each with its own quota. PARSE_MODELS (comma list) overrides the order for tests.
-const MODELS = ["sarvam-105b", "openai/gpt-oss-20b", "openai/gpt-oss-120b", "gemini-flash-lite-latest"];
+const MODELS = ["sarvam-105b", "sarvam-105b", "openai/gpt-oss-20b", "openai/gpt-oss-120b", "gemini-flash-lite-latest"];
 const GEMINI_URL = (m: string) => `https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`;
-const KINDS: IntentKind[] = ["add", "correct", "remove_last", "query_total", "query_today", "query_collect", "close_day", "promise", "settle", "query_history", "rename", "set_phone", "clarify_answer", "other"];
-const KH_KINDS: KharchaKind[] = ["add", "correct", "remove", "settle", "query_owed", "query_today", "query_month", "query_category", "other"];
+const KINDS: IntentKind[] = ["add", "correct", "remove_last", "query_total", "query_today", "query_collect", "close_day", "promise", "settle", "query_history", "rename", "set_phone", "query_shop", "halve", "remind", "app", "mine", "clarify_answer", "other"];
+const KH_KINDS: KharchaKind[] = ["shop", "app", "add", "correct", "remove", "settle", "query_owed", "query_today", "query_month", "query_category", "other"];
 
 const RULES = `You turn one utterance from an Indian kirana shopkeeper into JSON for his credit ledger (khata).
 The utterance can be in any Indian language mixed with English. Reply with one JSON object only.
 
-{"kind": "add"|"correct"|"remove_last"|"query_total"|"query_today"|"query_collect"|"close_day"|"promise"|"settle"|"query_history"|"rename"|"set_phone"|"clarify_answer"|"other",
+{"kind": "add"|"correct"|"remove_last"|"query_total"|"query_today"|"query_collect"|"close_day"|"promise"|"settle"|"query_history"|"rename"|"set_phone"|"query_shop"|"halve"|"remind"|"app"|"mine"|"clarify_answer"|"other",
  "entries": [{"name": string, "nameKey": string, "amount": number, "direction": "credit"|"payment", "dayOffset": number, "weekday"?: string, "note": string, "calc"?: string}],
  "of"?: {"nameKey"?: string, "amount"?: number},
  "fix": {"amount"?: number, "name"?: string, "nameKey"?: string, "direction"?: "credit"|"payment"},
@@ -36,6 +38,12 @@ kind:
   Whose entry or its amount, if said, goes in "of": "Sunita ki entry delete karo" -> {"kind":"remove_last","of":{"nameKey":"sunita"}}.
 - settle: a customer paid EVERYTHING owed and no amount is said: "sab chukta kar diya", "poora hisaab clear", "paid back everything",
   "सगळे पैसे दिले", "ಎಲ್ಲಾ ಹಣ ಕೊಟ್ಟರು", "எல்லா பணமும் கொடுத்தார்". Put the customer in name/nameKey. Never use add with amount 0 for this.
+- query_shop: how much is owed to the shop in all, no customer named ("mere khate mein kitne rupaye hain", "hello mere balance kitna hai", "mera balance kitna hai", "kul kitna lena hai").
+- halve: the entry just written was shared, and half of it is his own ("usme se aadha mera hai", "50-50 split hai", "half was mine"). No amount is said.
+- remind: asks the app to remind a customer to pay ("Mohan ko yaad dilao", "Sita ko message bhejo"). name/nameKey.
+- mine: about HIS OWN or household spending, not a customer: "chai 20 auto 50", "aaj kitna kharcha hua", "Rahul ke saath dinner 1200 aadha mera",
+  "petrol 500 dalwaya". A list of things with prices and no customer is mine.
+APP_LINE
 - query_history: wants to see or hear what a customer took and paid ("hisaab dikhao", "kab kab kya liya"). name/nameKey.
 - rename: change a customer's name. Old name in name/nameKey, new full name in "to".
 - set_phone: save a customer's phone number. name/nameKey and digits in "phone".
@@ -65,13 +73,15 @@ If the person is only described ("udhar wale bhaiya", "woh lamba wala") and no n
 const KHARCHA_RULES = `You turn one utterance from an Indian household (the mother who runs the house) into JSON for her
 spending tracker (kharcha). The utterance can be in any Indian language mixed with English. Reply with one JSON object only.
 
-{"kind": "add"|"correct"|"remove"|"settle"|"query_owed"|"query_today"|"query_month"|"query_category"|"other",
+{"kind": "add"|"correct"|"remove"|"settle"|"query_owed"|"shop"|"app"|"query_today"|"query_month"|"query_category"|"other",
  "items": [{"item": string, "amount": number, "category": string, "dayOffset": number, "note": string, "calc"?: string, "split"?: {"with": string, "myShare": number}}],
  "of"?: string,
  "fix": {"item"?: string, "amount"?: number, "category"?: string},
  "category": string}
 
 kind:
+- shop: about a shop CUSTOMER, not his own spending: udhaar, jama, whom to collect from, a customer's balance.
+APP_LINE
 - add: new spending. One utterance can hold several items ("chai 20, auto 50, sabzi 120" is three items).
 - correct: fixes the item just spoken. Starts with nahi, nahin, galat, no, not, sorry, or gives only a new value.
   If the item is said, put it in "of": "nahi, chai 25 thi" -> {"kind":"correct","of":"chai","fix":{"amount":25}}.
@@ -103,6 +113,23 @@ note: a short reason or detail in the words spoken (max 80 characters). "" if no
 For a query, leave items out. For query_category put the category in "category".
 For correct, fix.item is the item name if one is said, fix.amount the new amount, fix.category only if a category is named.`;
 
+// The assistant runs the whole app, so both books understand these.
+const APP_LINE = `- app: he tells the app itself to do something. Always {"kind":"app","app":{"do":...}}, for example {"kind":"app","app":{"do":"go","to":"reports"}}:
+  {"do":"go","to":"today"|"customers"|"reports"|"money"|"settings"} to open a page ("reports dikhao", "settings kholo", "mera kharcha dikhao" = money);
+  {"do":"set","what":"dark"|"hide"|"big"|"sound","on":true|false} (hide = hide the amounts; "dark mode karo", "rakam chhupa do", "bade akshar");
+  {"do":"scan"} to photograph an old paper khata; {"do":"export"} to download the khata; {"do":"help"} for "tum kya kar sakte ho";
+  {"do":"language","lang":"ta-IN"} to speak in another language, as a code like hi-IN, en-IN, ta-IN, kn-IN.`;
+
+const GO = ["today", "customers", "reports", "money", "settings"], WHAT = ["dark", "hide", "big", "sound"];
+export function toApp(raw: any): AppAct | undefined {
+  const a = raw?.app && typeof raw.app === "object" ? raw.app : raw; // the model sometimes leaves the wrapper out
+  if ((a?.do === "go" || a?.do === "open") && GO.includes(a.to)) return { do: "go", to: a.to };
+  if (a?.do === "set" && WHAT.includes(a.what)) return { do: "set", what: a.what, on: a.on !== false };
+  if (a?.do === "language" && isLang(a.lang)) return { do: "language", lang: a.lang };
+  if (a?.do === "scan" || a?.do === "export" || a?.do === "help") return { do: a.do };
+  return undefined;
+}
+
 export interface ParseResult {
   intent: Intent;
   ms: number;
@@ -124,9 +151,15 @@ export async function callModel(system: string, text: string, room = { tokens: 5
 
   const started = Date.now();
   let lastError: unknown;
-  const order = process.env.PARSE_MODELS ? process.env.PARSE_MODELS.split(",") : MODELS;
-  for (const model of order) {
+  let waited = false;
+  const order = process.env.PARSE_MODELS ? process.env.PARSE_MODELS.split(",") : [...MODELS, MODELS[0]];
+  for (const [turn, model] of order.entries()) {
     try {
+      // Everyone is busy: wait a moment and ask Sarvam once more before giving up.
+      if (turn === MODELS.length && !waited) {
+        waited = true;
+        await new Promise((r) => setTimeout(r, 1500));
+      }
       if (model.startsWith("gemini")) {
         const json = JSON.parse(await gemini(model, system, text));
         return { json, model, ms: Date.now() - started };
@@ -161,6 +194,8 @@ export async function callModel(system: string, text: string, room = { tokens: 5
       return { json, model, ms: Date.now() - started };
     } catch (e) {
       lastError = e;
+      track("model_miss", { model, ms: Date.now() - started, error: (e as Error).message });
+      console.error(JSON.stringify({ ev: "model_miss", model, ms: Date.now() - started, message: (e as Error).message.slice(0, 100) }));
     }
   }
   throw lastError instanceof Error ? lastError : new Error(String(lastError));
@@ -188,12 +223,12 @@ The agent just asked whose entry this is. If the shopkeeper is answering with a 
     ? `\nThe page on screen is the khata of ${ctx.open.name} (nameKey ${JSON.stringify(ctx.open.nameKey)}). "iske", "inke", "uske", "is khate mein", ` +
       `"this customer", or an entry with no name at all means that customer. A name that is said always wins.`
     : "";
-  const r = await callModel(`${RULES}\n\nExisting customers: ${known}.${asked}${askedName}${onScreen}`, text);
+  const r = await callModel(`${RULES.replace("APP_LINE", APP_LINE)}\n\nExisting customers: ${known}.${asked}${askedName}${onScreen}`, text);
   return { intent: toIntent(r.json), ms: r.ms, model: r.model };
 }
 
 export async function parseKharcha(text: string): Promise<{ intent: KharchaIntent; ms: number; model: string }> {
-  const r = await callModel(KHARCHA_RULES, text);
+  const r = await callModel(KHARCHA_RULES.replace("APP_LINE", APP_LINE), text);
   return { intent: toKharchaIntent(r.json), ms: r.ms, model: r.model };
 }
 
@@ -230,8 +265,13 @@ const amount = (n: unknown) => {
 const direction = (d: unknown): Direction | undefined => (d === "credit" || d === "payment" ? d : undefined);
 
 export function toIntent(raw: any): Intent {
+  if (!raw?.kind && raw?.do) raw = { kind: "app", app: raw };
   const kind: IntentKind = KINDS.includes(raw?.kind) ? raw.kind : "other";
   const intent: Intent = { kind };
+  if (kind === "app") {
+    const app = toApp(raw);
+    return app ? { kind, app } : { kind: "other" };
+  }
   if (kind === "add") {
     const entries: ParsedEntry[] = [];
     for (const e of Array.isArray(raw.entries) ? raw.entries : []) {
@@ -269,7 +309,7 @@ export function toIntent(raw: any): Intent {
     else if (day) intent.due = { weekday: day };
     else if (raw.due.inDays != null && Number.isFinite(n)) intent.due = { inDays: n };
   }
-  if (["query_total", "clarify_answer", "promise", "settle", "query_history", "rename", "set_phone"].includes(kind)) {
+  if (["query_total", "clarify_answer", "promise", "settle", "query_history", "rename", "set_phone", "remind"].includes(kind)) {
     const k = key(raw.nameKey || raw.name);
     if (!k && kind === "clarify_answer") return { kind: "other" };
     intent.name = String(raw.name || raw.nameKey || ""); // empty: the customer open on the page, or the ledger asks
@@ -291,14 +331,19 @@ function toSplit(raw: any, total: number): Split | undefined {
 }
 
 export function toKharchaIntent(raw: any): KharchaIntent {
+  if (!raw?.kind && raw?.do) raw = { kind: "app", app: raw };
   const kind: KharchaKind = KH_KINDS.includes(raw?.kind) ? raw.kind : "other";
+  if (kind === "app") {
+    const app = toApp(raw);
+    return app ? { kind, app } : { kind: "other" };
+  }
   if (kind === "add" || kind === "settle") {
     const items: KharchaItem[] = [];
     for (const e of Array.isArray(raw.items) ? raw.items : []) {
       const a = amount(e?.amount);
       const item = String(e?.item ?? "").trim().slice(0, 40);
       const calc = e?.calc ? String(e.calc).slice(0, 80) : undefined;
-      if ((!a && !calc && kind !== "settle") || !item) continue;
+      if (!item) continue; // no amount yet: the session looks for quantity and rate, then drops what has none
       const off = Number(e?.dayOffset);
       const note = String(e?.note ?? "").trim().slice(0, 80);
       const split = toSplit(e?.split, a ?? 0);

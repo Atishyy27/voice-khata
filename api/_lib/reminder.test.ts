@@ -31,3 +31,8 @@ describe("spoken words kept with an entry", () => {
     expect(stampWords([{ op: "add", entry }], [entry], "क".repeat(500)).entries[0].said).toHaveLength(240);
   });
 });
+
+it("the home page shows the same lines the app sends", async () => {
+  const { LINES } = (await import("../../public/reminders.mjs" as string)) as { LINES: Record<string, string> };
+  expect(LINES).toEqual(Object.fromEntries(REMINDER_LANGS.map((l) => [l, reminder("Mohan", 2600, l).text])));
+});

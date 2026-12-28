@@ -220,6 +220,28 @@ export function workOut(calc: string | undefined, text: string): number | null {
   return Math.round(c.split("+").reduce((s, part) => s + part.split("*").reduce((m, n) => m * Number(n), 1), 0));
 }
 
+const UNIT = "(?:kilo|kg|litre|liter|ltr|packet|pack|dozen|darjan|piece|pcs|bottle|bori|किलो|लीटर|पैकेट|दर्जन|पीस|बोतल|बोरी)";
+const QTY = new RegExp(`(\\d+(?:\\.\\d+)?)\\s*${UNIT}(?=\\s|$)`, "i");
+const RATE = new RegExp(`(\\d[\\d,]*)\\s*(?:wal[aei]|वाल[ाेी]|(?:rupaye|rupay|rs|रुपये|रुपए)?\\s*(?:per\\s+|प्रति\\s+)?${UNIT})(?=\\s|$)`, "i");
+
+// "3 packet doodh 32 wala aur ek bread 40": 3 x 32 + 40. A backup for when the model gives neither a total nor the sum.
+export function priceInWords(text: string): number | null {
+  let sum = 0, worked = false;
+  for (const part of text.replace(/[०-९]/g, (d) => String(d.charCodeAt(0) - 0x0966)).split(/,|\s(?:aur|and|और)\s/i)) {
+    const q = QTY.exec(part);
+    const rate = q && RATE.exec(part.slice(q.index + q[0].length));
+    if (q && rate) {
+      sum += Number(q[1]) * Number(rate[1].replace(/,/g, ""));
+      worked = true;
+      continue;
+    }
+    const n = extractAmounts(part);
+    if (n.length > 1 || (q && n.length)) return null;
+    sum += n[0] ?? 0;
+  }
+  return worked && sum > 0 ? Math.round(sum) : null;
+}
+
 export function extractAmount(text: string): number | null {
   const all = extractAmounts(text);
   const distinct = new Set(all);

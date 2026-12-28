@@ -4,7 +4,7 @@ const TOP_STR = ["session", "lang", "kind", "reply", "model"] as const;
 const TOP_INT = ["stt_ms", "parse_ms", "tts_ms", "first_audio_ms"] as const;
 const PROP_KEYS = new Set([
   "code", "ms", "holdMs", "reason", "standalone", "w", "attempt", "on", "line", "msg",
-  "turns", "durationMs", "entries", "sheet", "partials", "stage", "to", "visit",
+  "turns", "durationMs", "entries", "sheet", "partials", "stage", "to", "visit", "said", "what", "n", "h", "page", "net",
 ]);
 const EV = /^[A-Za-z0-9_]{1,40}$/;
 
@@ -42,7 +42,7 @@ export function clean(ev: string, data: Record<string, unknown>): Row {
     const v = data[k];
     if (typeof v === "number" && Number.isFinite(v)) row.props[k] = v;
     else if (typeof v === "boolean") row.props[k] = v;
-    else if (typeof v === "string") row.props[k] = cut(v, 120);
+    else if (typeof v === "string" && (k !== "said" || ev === "report")) row.props[k] = cut(v, 120);
   }
   return row;
 }

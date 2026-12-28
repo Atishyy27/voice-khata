@@ -262,3 +262,26 @@ export function where(cats) {
   });
   return tile("w-where", t("whereT"), list);
 }
+
+// ---- Reports, on engines carried over from Paisa ----
+export function coming(e, span, onSpan, onOpen) {
+  const w = tile("w-come", t("comeT"));
+  w.firstChild.append(pickOne(t("comeT"), [[7, t("d7")], [30, t("d30")]], span, onSpan));
+  if (!e.rows.length) { w.append(el("p", "sub", t("comeNone"))); return w; }
+  w.append(box("p", "sum", roll(el("strong"), "come", e.total), el("span", "", t("comeSub"))), box("ul", "rows", ...e.rows.slice(0, 6).map((r) => {
+    const b = button("row", undefined, () => onOpen(r.key));
+    b.append(face(r.name), box("span", "who", el("span", "name", r.name), el("span", "why", t("by_" + r.why, { d: niceDate(r.by), n: r.usual }))), rupees(r.amount, "amt"));
+    return box("li", "", b);
+  })));
+  return w;
+}
+
+export function notes(list, onOpen, most = 5) {
+  if (!list.length) return null;
+  return tile("w-notes", t("notesT"), box("ul", "notes", ...list.slice(0, most).map((n) => {
+    const text = t("ins_" + n.id, { ...n, given: n.given && money(n.given), got: n.got !== undefined && money(n.got) });
+    const row = n.key ? button("note", undefined, () => onOpen(n.key)) : el("div", "note");
+    row.append(el("i", "tone " + n.id), el("span", "m", text), n.amount ? rupees(n.amount, "amt") : "");
+    return box("li", "", row);
+  })));
+}

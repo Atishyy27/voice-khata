@@ -75,3 +75,43 @@
     msg.className = "muted";
   }
   load();
+
+  // Every visit, newest first, and one visit replayed step by step.
+  const when = (d) => new Date(d).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  async function get(q) {
+    const token = decodeURIComponent(location.hash.slice(1));
+    const res = await fetch("/api/admin?token=" + encodeURIComponent(token) + "&visit=" + encodeURIComponent(q), { cache: "no-store" });
+    return res.ok ? res.json() : null;
+  }
+  async function replay(id) {
+    const rows = await get(id), box = document.getElementById("one");
+    if (!rows) return;
+    const start = rows.length ? new Date(rows[0].at) : 0;
+    const steps = rows.map((r) => {
+      const p = Object.entries(r.props || {}).filter(([k]) => k !== "visit").map(([k, v]) => k + " " + v).join(", ");
+      const more = [r.kind, r.reply && "-> " + r.reply, r.model, r.stt_ms != null && "heard " + r.stt_ms + " ms", r.parse_ms != null && "read " + r.parse_ms + " ms", r.first_audio_ms != null && "spoke at " + r.first_audio_ms + " ms", p].filter(Boolean).join(", ");
+      const bad = /error|timeout|rage|miss|slow/.test(r.ev) || ["again", "help", "kh_help"].includes(r.reply);
+      const tr = el("tr", bad ? { class: "err" } : null, [el("td", null, ["+" + ((new Date(r.at) - start) / 1000).toFixed(1) + " s"]), el("td", null, [r.ev.replace("client_", "")]), el("td", null, [[more, r.error].filter(Boolean).join(" | ")])]);
+      return tr;
+    });
+    box.replaceChildren(el("h2", null, ["Visit " + id + ", " + (start ? when(start) : "")]), el("table", null, steps));
+    box.hidden = false;
+    box.scrollIntoView();
+  }
+  async function visits() {
+    const d = await get("list");
+    if (!d) return;
+    const head = ["start", "minutes", "screen", "language", "turns", "not understood", "errors", "rage taps", "answer ms", "left at"];
+    const rows = d.visits.map((v) => {
+      const b = el("button", { type: "button" }, [when(v.start)]);
+      b.onclick = () => replay(v.session);
+      return el("tr", Number(v.errors) + Number(v.missed) + Number(v.rage) ? { class: "err" } : null, [el("td", null, [b]), ...[(v.secs / 60).toFixed(1), v.w || "-", v.lang || "-", v.turns, v.missed, v.errors, v.rage, v.answer_ms == null ? "-" : Math.round(v.answer_ms), v.left_at || "-"].map((x) => el("td", null, [String(x)]))]);
+    });
+    document.getElementById("visits").replaceChildren(el("table", null, [el("tr", null, head.map((h) => el("th", null, [h]))), ...rows]));
+    if (d.said.length) {
+      const box = document.getElementById("said");
+      box.replaceChildren(el("h2", null, ["Sentences people chose to send us"]), el("table", null, d.said.map((x) => el("tr", null, [el("td", null, [when(x.at)]), el("td", null, [x.lang || ""]), el("td", null, [x.said || ""])]))));
+      box.hidden = false;
+    }
+  }
+  visits();

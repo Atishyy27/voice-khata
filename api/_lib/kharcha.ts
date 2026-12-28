@@ -137,6 +137,9 @@ export function applyKharcha(state: KharchaState, intent: KharchaIntent, ctx: Kh
   switch (intent.kind) {
     case "add":
       return add(state, intent, ctx);
+    case "app":
+    case "shop":
+      return { ops: [], reply: { key: "kh_help" }, state }; // the session handles these before they get here
     case "remove":
       return remove(state, intent);
     case "settle":

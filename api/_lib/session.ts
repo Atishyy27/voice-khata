@@ -3,13 +3,14 @@ import WebSocket from "ws";
 import { answerPending, applyIntent, asAnswer, balance, customers, dropEntry, normKey } from "./ledger";
 import { keysOf } from "./keys";
 import { applyKharcha, type KharchaState } from "./kharcha";
-import { extractAmounts, workOut } from "./numbers";
+import { extractAmounts, priceInWords, workOut } from "./numbers";
 import { parseKharcha, parseUtterance } from "./parse";
 import { isLang } from "./languages";
 import { reminder } from "./reminder";
 import { greeting, say } from "./replies";
 import { appendToSheet, rowsFor, sheetUrl } from "./sheet";
-import { chosenCustomer, isUndo, heardAny, namesOther, onlySaidNames } from "./spoken";
+import { friends } from "./paisa";
+import { aboutShop, chosenCustomer, isUndo, heardAny, isHalf, namesOther, onlySaidNames } from "./spoken";
 import { track } from "./telemetry";
 import { Ears, Mouth, voiceReady } from "./voice";
 import type { MetaMap } from "./book";
@@ -21,7 +22,8 @@ const MAX_TURNS = 150;
 const MAX_CLIENT_LOGS = 200;
 const MAX_TYPED = 300;
 const MAX_SAID = 240;
-const CLIENT_EVENTS = new Set([
+export const CLIENT_EVENTS = new Set([
+  "land", "tap", "rage", "slow", "scan_open", "scan_rows", "scan_added", "share", "remind_sent", "toggle", "visible",
   "page_load", "lang_pick", "picker_shown", "ws_open", "ws_close", "ready", "mic_ok", "mic_error", "press", "release",
   "barge_in", "first_audio", "view", "tap", "left", "reconnect", "js_error", "sheet_toggle", "turn_timeout",
 ]);
@@ -42,7 +44,9 @@ export function disclosure(lang: string): string {
 
 // If the transcript holds exactly one amount and the LLM wrote a different one, the transcript wins.
 export function crossCheck(raw: Intent, text: string): Intent {
-  const intent = raw.kind === "add" ? { ...raw, entries: raw.entries?.map((e) => { const sum = workOut(e.calc, text); return sum ? { ...e, amount: sum } : { ...e, calc: undefined }; }) } : raw;
+  const intent = raw.kind === "add" ? { ...raw, entries: raw.entries?.map((e) => { const sum = workOut(/[*+]/.test(e.calc ?? "") || !(e.amount > 0) ? e.calc : undefined, text); if (sum) return { ...e, amount: sum };
+    const price = raw.entries!.length === 1 && !(e.amount > 0) ? priceInWords(text) : null;
+    return price ? { ...e, amount: price, calc: "words" } : { ...e, calc: undefined }; }) } : raw;
   // A person he did not name must not decide it either.
   if (intent.kind === "correct" && intent.of?.nameKey && !heardAny(intent.of.nameKey, text)) {
     const { nameKey: _n, name: _m, ...of } = intent.of;
@@ -91,8 +95,19 @@ const noName = (x: { name?: string; nameKey?: string }) => [x.nameKey, x.name].e
 export function forOpen(intent: Intent, open?: { name: string; nameKey: string }): Intent {
   const who = open ? { name: open.name, nameKey: open.nameKey } : { name: "", nameKey: "" };
   if (intent.kind === "add") return { ...intent, entries: intent.entries?.map((e) => (noName(e) ? { ...e, ...who } : e)) };
-  if (open && ["promise", "query_total", "settle", "query_history", "rename", "set_phone"].includes(intent.kind) && noName(intent)) return { ...intent, ...who };
+  if (open && ["promise", "query_total", "settle", "query_history", "rename", "set_phone", "remind"].includes(intent.kind) && noName(intent)) return { ...intent, ...who };
   return intent;
+}
+
+const WEEK: [string, RegExp][] = [
+  ["monday", /somvar|somwar|monday|सोमवार/i], ["tuesday", /mangalvar|mangalwar|tuesday|मंगलवार/i], ["wednesday", /budhvar|budhwar|wednesday|बुधवार/i],
+  ["thursday", /guruvar|guruwar|thursday|गुरुवार|गुरूवार|बृहस्पतिवार/i], ["friday", /shukravar|shukrawar|friday|शुक्रवार/i], ["saturday", /shanivar|shaniwar|saturday|शनिवार/i],
+  ["sunday", /ravivar|raviwar|itwar|itvar|sunday|रविवार|इतवार/i],
+];
+// "pichle somvar" is plain enough not to depend on the model.
+export function pastWeekday(text: string): string | undefined {
+  const m = /(?:pich+h?le|last|पिछले)\s+(\S+)/i.exec(text);
+  return m ? WEEK.find(([, re]) => re.test(m[1]))?.[0] : undefined;
 }
 
 export const JAMA = /(^|\s)(jama|chuka\S*|lauta\S*|wapas|vapas|जमा|चुका\S*|लौटा\S*|वापस)(?=\s|$)/i;
@@ -106,6 +121,13 @@ export function directions(intent: Intent, text: string): Intent {
   const heard = extractAmounts(text), empty = entries.filter((e) => !(e.amount > 0) && !e.calc);
   const unused = heard.filter((a) => !entries.some((e) => e.amount === a));
   if (entries.length > 1 && empty.length === 1 && unused.length === 1) entries = entries.map((e) => (e === empty[0] ? { ...e, amount: unused[0] } : e));
+  // One amount written twice while another that was said is missing: the second one is the missing one.
+  if (entries.length === heard.length && unused.length === 1 && new Set(heard).size === heard.length) {
+    const twice = entries.findIndex((e, i) => !e.calc && entries.findIndex((x) => x.amount === e.amount) < i);
+    if (twice > 0) entries = entries.map((e, i) => (i === twice ? { ...e, amount: unused[0] } : e));
+  }
+  const day = pastWeekday(text);
+  if (day) entries = entries.map((e) => (e.weekday ? e : { ...e, weekday: day }));
   const parts = text.replace(/[०-९]/g, (d) => String(d.charCodeAt(0) - 0x0966)).split(/(?:^|(?<=[\s₹]))(\d[\d,]*)(?=\s)/);
   const after = new Map<number, string>();
   for (let i = 1; i < parts.length; i += 2) after.set(Number(parts[i].replace(/,/g, "")), parts[i + 1].split(/[,।]|\s(?:aur|and|और)(?=\s|$)/)[0]);
@@ -121,7 +143,9 @@ export function directions(intent: Intent, text: string): Intent {
 
 // Same rule for household spending: one amount in the transcript wins over a different amount on one item or a correction.
 export function crossCheckKharcha(raw: KharchaIntent, text: string): KharchaIntent {
-  const items = raw.items?.map((it) => { const sum = workOut(it.calc, text); return sum ? { ...it, amount: sum } : { ...it, calc: undefined }; }).filter((it) => it.amount > 0 || raw.kind === "settle");
+  const items = raw.items?.map((it) => { const sum = workOut(it.calc, text); if (sum) return { ...it, amount: sum };
+    const price = raw.kind === "add" && raw.items!.length === 1 && !(it.amount > 0) ? priceInWords(text) : null;
+    return price ? { ...it, amount: price, calc: "words" } : { ...it, calc: undefined }; }).filter((it) => it.amount > 0 || raw.kind === "settle");
   const intent: KharchaIntent = items ? (items.length ? { ...raw, items } : { kind: "other" }) : raw;
   const heard = extractAmounts(text);
   if (heard.length !== 1) return intent;
@@ -225,7 +249,6 @@ export class Session {
   private heldWords = ""; // what was said before a "which Ramesh?" question, until it is answered
 
   constructor(private ws: WebSocket) {
-    track("connect", { session: this.sid });
     ws.on("message", (data, isBinary) => {
       if (isBinary) this.onAudio(data as Buffer);
       else this.onText(data.toString()).catch((e) => this.fail(e, "message"));
@@ -283,6 +306,8 @@ export class Session {
     if (m.t === "release") return this.release();
     if (m.t === "text") return this.typed(m.text);
     if (m.t === "greet") return this.greet();
+    // Words leave the phone for our log only when he taps "send this sentence".
+    if (m.t === "report") return void (typeof m.text === "string" && track("report", { session: this.sid, lang: this.lang, said: m.text }));
     if (m.t === "close") return this.closeDay();
     if (m.t === "remind") return this.remind(m.nameKey, m.lang);
   }
@@ -298,6 +323,7 @@ export class Session {
   }
 
   private async hello(m: any) {
+    if (typeof m.visit === "string" && /^[a-z0-9]{8,14}$/.test(m.visit)) this.sid = m.visit; // one id for the whole visit, across reconnects
     this.lang = isLang(m.lang) ? m.lang : "hi-IN";
     this.greeted = m.greeted === true;
     this.sheetOn = m.sheet === true;
@@ -310,6 +336,7 @@ export class Session {
     this.stt = this.makeStt();
     await Promise.all([this.stt.open(), this.tts.warm()]);
     this.send({ t: "ready" });
+    track("connect", { session: this.sid });
     track("hello", { session: this.sid, lang: this.lang, entries: this.state.entries.length, sheet: this.sheetOn });
     void sheetUrl().then((url) => url && this.send({ t: "sheet_url", url }));
   }
@@ -438,9 +465,9 @@ export class Session {
     return this.runTurn(turn, text, sttMs, this.sttLang);
   }
 
-  private async runTurn(turn: number, text: string, sttMs: number, heardLang?: string) {
-    this.send({ t: "heard", text, lang: heardLang, sttMs });
-    if (this.mode === "kharcha") return this.kharchaTurn(turn, text, sttMs);
+  private async runTurn(turn: number, text: string, sttMs: number, heardLang?: string, crossed = false): Promise<void> {
+    if (!crossed) this.send({ t: "heard", text, lang: heardLang, sttMs });
+    if (this.mode === "kharcha") return this.kharchaTurn(turn, text, sttMs, crossed);
 
     const parseStart = Date.now();
     const lctx = this.ledgerCtx();
@@ -450,11 +477,17 @@ export class Session {
     const direct: TurnResult | null = said.some((a) => oddAmount(a, text))
       ? { ops: [], reply: { key: "ask_amount" }, state: this.state }
       : answerPending(this.state, text, lctx);
-    const chosen: Intent | null = direct ? null : isUndo(text) ? { kind: "remove_last" } : chosenCustomer(this.state, text);
+    const chosen: Intent | null = direct ? null : isUndo(text) ? { kind: "remove_last" } : isHalf(text) && this.state.lastIds.length ? { kind: "halve" } : chosenCustomer(this.state, text);
     const parsed = direct || chosen
       ? { intent: chosen ?? ({ kind: "other" } as Intent), model: "pending" }
       : await parseUtterance(text, { customers: customers(this.state.entries), pending: this.state.pending, open: customers(this.state.entries).find((c) => c.nameKey === this.openKey) });
     if (turn !== this.turn || this.closed) return;
+    // Said on the shop's page but about his own spending: go there and do it, rather than ask him to change tabs.
+    if (parsed.intent.kind === "mine" && !crossed) {
+      this.mode = "kharcha";
+      this.send({ t: "app", do: "go", to: "money" });
+      return this.kharchaTurn(turn, text, sttMs, true);
+    }
     const heard = amountsMakeSense(crossCheck(directions(forOpen(parsed.intent, customers(this.state.entries).find((c) => c.nameKey === this.openKey)), text), text), text);
     const answer = asAnswer(this.state, heard, text);
     const intent = answer === heard ? onlySaidNames(this.state.entries, heard, text, this.openKey) : answer;
@@ -472,6 +505,8 @@ export class Session {
       this.meta = { ...this.meta, [nameKey]: { ...this.meta[nameKey], promise: { date, on } } };
       this.send({ t: "promise", nameKey, promise: { date, on, said: words.slice(0, MAX_SAID) } });
     }
+    if (result.app) this.send({ t: "app", ...result.app });
+    if (result.app?.do === "remind") return; // the page opens the customer and asks for the reminder, which is the answer
     if (result.meta) this.send({ t: "meta", ...result.meta });
     if (result.show) this.send({ t: "show", nameKey: result.show });
     if (this.sheetOn && result.ops.length) void appendToSheet(rowsFor(before, result.ops, this.sid, istTime(), Date.now().toString(36))).then((ok) => this.send({ t: "sheet_saved", ok }));
@@ -484,13 +519,24 @@ export class Session {
       const fresh = held.ask === "new_customer" ? result.reply.key === "ask_new_customer" ? result.reply.names.join(", ") : "" : "";
       this.send({ t: "choices", known: held.candidates.map((c) => c.name), ...(fresh ? { fresh } : {}) });
     }
+    if (["again", "help", "unknown"].includes(result.reply.key)) this.send({ t: "hint" });
     await this.reply(turn, say(result.reply, this.lang), { sttMs, parseMs });
   }
 
-  private async kharchaTurn(turn: number, text: string, sttMs: number) {
+  private async kharchaTurn(turn: number, text: string, sttMs: number, crossed = false): Promise<void> {
     const parseStart = Date.now();
-    const parsed = isUndo(text) ? { intent: { kind: "remove" } as KharchaIntent, model: "undo" } : await parseKharcha(text);
+    const parsed = !crossed && aboutShop(this.state.entries, text, friends(this.kState.expenses).map((f) => f.name)) ? { intent: { kind: "shop" } as KharchaIntent, model: "words" } : isUndo(text) ? { intent: { kind: "remove" } as KharchaIntent, model: "undo" } : await parseKharcha(text);
     if (turn !== this.turn || this.closed) return;
+    if (parsed.intent.kind === "shop" && !crossed) {
+      this.mode = "khata";
+      this.send({ t: "app", do: "go", to: "today" });
+      return this.runTurn(turn, text, sttMs, undefined, true);
+    }
+    if (parsed.intent.app) {
+      this.send({ t: "app", ...parsed.intent.app });
+      track("turn", { session: this.sid, lang: this.lang, kind: "app", reply: parsed.intent.app.do, parse_ms: Date.now() - parseStart, model: parsed.model, ok: true });
+      return this.reply(turn, say({ key: parsed.intent.app.do === "help" ? "can" : "done" }, this.lang), { sttMs });
+    }
     const intent = crossCheckKharcha(parsed.intent, text);
     const parseMs = Date.now() - parseStart;
 
@@ -500,6 +546,7 @@ export class Session {
 
     console.log(JSON.stringify({ ev: "turn", kind: "kh_" + intent.kind, reply: result.reply.key, sttMs, parseMs, model: parsed.model }));
     track("turn", { session: this.sid, lang: this.lang, kind: "kh_" + intent.kind, reply: result.reply.key, stt_ms: sttMs, parse_ms: parseMs, model: parsed.model, ok: true });
+    if (result.reply.key === "kh_help") this.send({ t: "hint" });
     await this.reply(turn, say(result.reply, this.lang), { sttMs, parseMs });
   }
 

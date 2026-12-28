@@ -48,13 +48,19 @@ export function heardAny(nameKey: string, text: string): boolean {
 
 export function onlySaidNames(entries: Entry[], intent: Intent, text: string, openKey = ""): Intent {
   const fix = <T extends { name?: string; nameKey?: string }>(x: T): T => {
-    if (!x.nameKey) return x;
-    if (intent.kind === "add" && x.nameKey !== openKey && (!heardAny(x.nameKey, text) || (POINTING.test(normKey(x.nameKey)) && !matchCustomers(entries, x.nameKey).length))) return { ...x, name: "", nameKey: "" };
+    if (!x.nameKey) {
+      const said = intent.kind === "add" && !(x.name ?? "") && intent.entries?.length === 1 ? plainlySaid(entries, text) : "";
+      return said ? { ...x, name: said, nameKey: said } : x;
+    }
+    if (intent.kind === "add" && x.nameKey !== openKey && (!heardAny(x.nameKey, text) || (POINTING.test(normKey(x.nameKey)) && !matchCustomers(entries, x.nameKey).length))) {
+      const said = intent.entries?.length === 1 ? plainlySaid(entries, text) : "";
+      return { ...x, name: said, nameKey: said };
+    }
     const key = saidName(entries, x.nameKey, text);
     return key === x.nameKey ? x : { ...x, name: key, nameKey: key };
   };
   if (intent.kind === "add") return { ...intent, entries: onePerAmount(intent.entries?.map(fix) ?? [], text) };
-  if (["query_total", "promise", "settle", "query_history", "rename", "set_phone"].includes(intent.kind)) return fix(intent);
+  if (["query_total", "promise", "settle", "query_history", "rename", "set_phone", "remind"].includes(intent.kind)) return fix(intent);
   return intent;
 }
 
@@ -76,6 +82,32 @@ const POINTING = /^(udhar|idhar|woh|wo|vo|ye|yeh|us|is|wahi|vahi|उधर|इ�
 // "undo", "hata do", "हटा दो" on its own needs no model.
 const UNDO = /^(undo|cancel( karo)?|(ye |yeh |wo |last |aakhri wala |आखिरी वाला |ये |वो )?(hata|mita|हटा|मिटा) ?(do|दो|de|दे|o)?|हटाओ|मिटाओ|delete( it| karo| that)?|remove (it|that))$/;
 export const isUndo = (text: string) => UNDO.test(normKey(text));
+
+// "adha mera hai", "50-50 split": half of the entry just written was his own.
+const HALF = /(^|\s)(aa?dha|half|50 ?50|fifty fifty|split|आधा|आधे)(\s|$)/;
+export const isHalf = (text: string) => HALF.test(normKey(text)) && !extractAmounts(text.replace(/50\s*[-/ ]\s*50/g, "")).length;
+
+// The model sometimes leaves out a name that was plainly said: "Sunita ne", "रमेश को". Only a first name followed by
+// such a word counts, so "Ramesh Gupta ko" is not taken for Ramesh.
+const AFTER = new Set("ne ko ka ke ki se ji ने को का के की से जी".split(" "));
+const COLLECT = /(kis|kin|kisse|kinse|किस|किन|किससे|किनसे)\s*(se|से)?\s.*(paise|paisa|पैसे|पैसा|lene|लेने|maang|mang|माँग|मांग)|who.*(collect|owes me|ask for money)/i;
+const SHOP_WORDS = /(^|\s)(udhaa?r|jama|khata|khate|उधार|जमा|खाता|खाते|grahak|ग्राहक)(?=\s|$)/i;
+// Said on the "my money" page but plainly about the shop: a customer by name, udhaar or jama, whom to collect from.
+export function aboutShop(entries: Entry[], text: string, friends: string[]): boolean {
+  const words = normKey(text).split(" ").map(skeleton);
+  if (friends.some((f) => words.includes(skeleton(f.split(" ")[0])))) return false;
+  return SHOP_WORDS.test(text) || COLLECT.test(text) || plainlySaid(entries, text) !== "";
+}
+
+function plainlySaid(entries: Entry[], text: string): string {
+  const words = normKey(text).split(" ");
+  const hits = new Set<string>();
+  for (const e of entries) {
+    const first = e.nameKey.split(" ")[0], s = skeleton(first);
+    if (s.length >= 2 && words.some((w, i) => skeleton(w) === s && AFTER.has(words[i + 1] ?? ""))) hits.add(first);
+  }
+  return hits.size === 1 ? [...hits][0] : "";
+}
 
 // While "how much?" waits for one customer, a sentence naming another is a new matter: its number is not the answer.
 export function namesOther(state: SessionState, text: string): boolean {

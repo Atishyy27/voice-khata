@@ -30,7 +30,7 @@ export interface Expense {
   split?: Split;
 }
 
-export type KharchaKind = "add" | "correct" | "remove" | "settle" | "query_owed" | "query_today" | "query_month" | "query_category" | "other";
+export type KharchaKind = "shop" | "app" | "add" | "correct" | "remove" | "settle" | "query_owed" | "query_today" | "query_month" | "query_category" | "other";
 
 export interface KharchaItem {
   item: string;
@@ -47,6 +47,7 @@ export interface KharchaIntent {
   items?: KharchaItem[];
   fix?: { item?: string; amount?: number; category?: string };
   of?: string; // the item meant, when he says it
+  app?: AppAct;
   category?: string;
 }
 
@@ -75,7 +76,7 @@ export interface ParsedEntry {
   calc?: string; // "2*45": how the amount is made up, worked out by our code
 }
 
-export type IntentKind = "add" | "correct" | "remove_last" | "query_total" | "query_today" | "query_collect" | "close_day" | "promise" | "settle" | "query_history" | "rename" | "set_phone" | "clarify_answer" | "other";
+export type IntentKind = "add" | "correct" | "remove_last" | "query_total" | "query_today" | "query_collect" | "close_day" | "promise" | "settle" | "query_history" | "rename" | "set_phone" | "query_shop" | "halve" | "remind" | "app" | "mine" | "clarify_answer" | "other";
 
 export interface Intent {
   kind: IntentKind;
@@ -88,6 +89,17 @@ export interface Intent {
   days?: number; // query_today over the last few days
   to?: string; // rename
   phone?: string;
+  app?: AppAct;
+}
+
+// Things the assistant does to the app itself, from any page.
+export interface AppAct {
+  do: "go" | "set" | "scan" | "export" | "language" | "remind" | "help";
+  to?: "today" | "customers" | "reports" | "money" | "settings";
+  what?: "dark" | "hide" | "big" | "sound";
+  on?: boolean;
+  lang?: string;
+  nameKey?: string;
 }
 
 export interface Customer {
@@ -109,6 +121,9 @@ export type CollectReply =
   | { key: "history"; name: string; balance: number; items: { amount: number; direction: Direction }[] }
   | { key: "period"; days: number; given: number; got: number }
   | { key: "renamed"; name: string }
+  | { key: "shop"; due: number }
+  | { key: "done" }
+  | { key: "can" }
   | { key: "closed"; given: number; got: number; due: number; first?: string };
 
 export interface Pending {
@@ -126,7 +141,7 @@ export interface SessionState {
 
 export type Reply =
   | CollectReply
-  | { key: "added"; items: { name: string; amount: number; direction: Direction; balance: number }[] }
+  | { key: "added"; items: { name: string; amount: number; direction: Direction; balance: number }[]; waited?: number }
   | { key: "corrected"; name: string; amount: number; direction: Direction; balance: number }
   | { key: "total"; name: string; balance: number }
   | { key: "today"; amount: number; count: number }
@@ -147,6 +162,7 @@ export interface TurnResult {
   reply: Reply;
   state: SessionState;
   promise?: PromiseNote;
+  app?: AppAct;
   show?: string; // open this customer on the page
   meta?: { nameKey: string; patch: Record<string, string> };
 }

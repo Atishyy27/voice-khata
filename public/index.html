@@ -4,56 +4,48 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="A khata you talk to. It writes down udhaar, tells you whom to ask today, and reminds them in their own language.">
-<meta name="theme-color" content="#0b5d45">
+<meta name="theme-color" content="#cfdcf9">
 <link rel="icon" href="/icon.svg">
 <title>Voice Khata: say the udhaar, collect the money</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Noto+Sans:wght@400;600&display=swap">
 <link rel="stylesheet" href="/style.css">
+<script src="/early.js"></script>
 </head>
 <body class="land">
-<header class="bar"><span class="mark">Voice Khata</span><nav><a class="pill" href="/app">Start my own khata</a></nav></header>
+<header class="bar"><span class="mark">Voice Khata</span><a class="pill" href="/app">Start my own khata</a></header>
 <main>
-  <section class="hero">
-    <div>
-      <canvas id="bigorb" aria-hidden="true"></canvas>
-      <p class="cycle" id="cycle" lang="hi">“रमेश का तीन सौ चालीस उधार”</p>
+  <section class="stage">
+    <div class="pitch">
       <h1>Say the udhaar.<br>Collect the money.</h1>
       <p class="lede">A khata for small shops that you talk to in your own language. It writes down who took what, and tells you whom to ask for money today.</p>
-      <a class="main" href="/app?shop=demo">Open the demo shop</a>
-      <p class="small">No sign-up and no key. The demo shop is made up, so press anything.</p>
+      <div class="go"><a class="main" href="/app?shop=demo">Open the demo shop</a><p class="small">No sign-up. The shop is made up, so press anything.</p></div>
     </div>
-    <div class="live" aria-label="The demo shop's list for today">
-      <p class="q" lang="hi">“आज किस से पैसे माँगूँ?”</p>
-      <ul class="rows" id="live"></ul>
-      <p class="small">Worked out just now from the demo shop's sample khata.</p>
+    <div class="show" aria-hidden="true">
+      <canvas id="bigorb"></canvas>
+      <p class="cycle" id="cycle" lang="hi"></p>
+      <div id="bookbox"></div>
     </div>
   </section>
 
-  <section class="part">
-    <div><h2>It remembers the exact words</h2>
-      <p>“I never took that” is how udhaar gets lost. Every entry keeps the sentence that made it, with the date.</p></div>
-    <table class="khata"><thead><tr><th scope="col">Date</th><th scope="col">Udhaar</th><th scope="col">Jama</th></tr></thead><tbody id="proof"></tbody></table>
+  <section class="try">
+    <h2>Try a piece of it here</h2>
+    <p class="lede">These are the app’s own parts, working on the demo shop’s made-up khata. Swipe, tap and slide.</p>
+    <div class="board" id="board"></div>
   </section>
 
-  <section class="part">
-    <div><h2>It asks, so you don’t have to find the words</h2>
-      <p>Pick a customer and hear a polite reminder in one of 11 languages. You send it yourself on WhatsApp, with a link to their full hisaab. Nobody is put on the list again within three days.</p></div>
-    <blockquote lang="kn">ನಮಸ್ಕಾರ Venkatesh Rao. ನೀವು ಅಂಗಡಿಗೆ ₹1,200 ಪಾವತಿಸಬೇಕು. ನಿಮಗೆ ಸಾಧ್ಯವಾದಾಗ ಈ ಹಣವನ್ನು ಪಾವತಿಸಿ. ಧನ್ಯವಾದಗಳು.</blockquote>
+  <section class="tile say11">
+    <div><h2>A polite reminder, in the customer’s language</h2>
+      <p>Pick one. In the app you hear it first, then send it yourself on WhatsApp with a link to the full hisaab.</p>
+      <div class="lgrid" id="rlangs"></div></div>
+    <blockquote id="rline"></blockquote>
   </section>
 
-  <section class="part">
-    <div><h2>Your own spending, on the same mic</h2>
-      <p>Say “chai 20, auto 50” and it is sorted by where it went. Split a dinner with Rahul, and only your half counts as spent. His half waits under his name until he pays it back.</p></div>
-    <blockquote lang="hi">राहुल के साथ डिनर बारह सौ, आधा मेरा</blockquote>
-  </section>
-
-  <section class="part">
-    <div><h2>The numbers are ours, not the model’s</h2>
-      <p>Sarvam’s speech and language models hear the sentence and speak the answer. Every sum, balance and ranking is ordinary code with tests. If a sentence is unclear, it asks: “Which Ramesh?”</p></div>
-    <div><h2>The khata stays with you</h2>
-      <p>It lives in your browser, not in our database. Download it as a spreadsheet or a backup whenever you like. Words you speak go to the speech service to be understood.</p></div>
+  <section class="facts3">
+    <div><h3>It never guesses a person</h3><p>Two Rameshes? It asks which one. A new Rita is never written on Sita’s page.</p></div>
+    <div><h3>The sums are ordinary code</h3><p>Sarvam’s models hear you and speak back. Balances, ages and rankings are worked out by code with tests.</p></div>
+    <div><h3>The khata stays with you</h3><p>It lives in your browser, not in our database. Take it out as a spreadsheet or a backup any time.</p></div>
   </section>
 
   <section class="end"><h2>See whom Gupta Kirana should ask today</h2><a class="main" href="/app?shop=demo">Open the demo shop</a></section>

@@ -1,6 +1,7 @@
 // The old paper khata, by photo. The page is read on the server, and nothing is written until the rows are checked here.
 import { niceDate, t } from "./i18n.js";
 import { box, button, el } from "./kit.js";
+import { track } from "./track.js";
 import { allEntries, applyOps, todayIST } from "./store.js";
 
 const $ = (id) => document.getElementById(id);
@@ -23,6 +24,7 @@ export async function openScan({ sample, lang, toast, changed }) {
     file = await new Promise((r) => { const i = $("scanFile"); i.value = ""; i.onchange = () => r(i.files[0]); i.oncancel = () => r(null); i.click(); });
     if (!file) return;
   }
+  track("scan_open", { what: sample ? "sample" : "photo" });
   const body = $("scanBody"), title = $("scanT");
   title.textContent = t("scanning");
   body.replaceChildren(el("div", "scanning"));
@@ -39,6 +41,7 @@ export async function openScan({ sample, lang, toast, changed }) {
     body.replaceChildren(el("p", "sub", t(e.message === "scanLimit" ? "scanLimit" : "scanFail")));
     return;
   }
+  track("scan_rows", { n: rows.length });
   if (!rows.length) {
     title.textContent = t("scanT");
     body.replaceChildren(box("div", "scanpic", photo.view), el("p", "sub", t("scanNone")));
@@ -72,7 +75,7 @@ export async function openScan({ sample, lang, toast, changed }) {
     amt.setAttribute("aria-label", t("amountL"));
     amt.oninput = () => { r.amount = Number(amt.value.replace(/\D/g, "")); count(); };
     const side = button("side", "", () => { r.direction = r.direction === "payment" ? "credit" : "payment"; r.sure = true; paint(); });
-    const paint = () => { side.textContent = t(r.direction === "payment" ? "jama" : "udhaar"); side.className = "side" + (r.direction === "payment" ? " in" : "") + (r.sure ? "" : " ask"); };
+    const paint = () => { side.textContent = t(r.direction === "payment" ? "jama" : "udhaar"); side.className = "side" + (r.direction === "payment" ? " in" : "") + (r.sure ? "" : " unsure"); };
     paint();
     li.append(on, name, amt, side, el("p", "small", [r.date ? niceDate(r.date) : "", r.note].filter(Boolean).join(", ")));
     return li;
@@ -91,6 +94,7 @@ export async function openScan({ sample, lang, toast, changed }) {
       return { id: crypto.randomUUID(), book: "khata", name, nameKey, amount: r.amount, direction: r.direction, date: r.date || today, at: new Date(now + i).toISOString(), note: [r.note, t("paperNote")].filter(Boolean).join(", ").slice(0, 120) };
     }).filter((e) => e.nameKey);
     await applyOps(made.map((entry) => ({ op: "add", entry })));
+    track("scan_added", { n: made.length });
     await changed();
     title.textContent = t("scanDone", { n: made.length });
     body.replaceChildren(button("pill wide", t("undoAll"), async () => {

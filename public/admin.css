@@ -12,3 +12,5 @@
   td.err { color: #b00020; word-break: break-word; }
   #msg { color: #b00020; margin-top: 12px; }
   .muted { color: #666; }
+
+#visits, #one, #said { overflow-x: auto; margin-bottom: 24px; } #visits button { cursor: pointer; min-height: 32px; } #visits td, #one td { white-space: nowrap; }

@@ -1,6 +1,7 @@
 import { addDays, AGE_BANDS, cameBack, collect, customersOf, daysBetween, flow, packStatement, running, statementOf, totals } from "./book.mjs";
 import { monthName, niceDate, t } from "./i18n.js";
-import { box, button, calm, el, face, icon, money, pickOne, roll, rupees, tile, toggles, WIDE } from "./kit.js";
+import { box, button, calm, el, face, icon, money, pickOne, roll, rupees, tile, WIDE } from "./kit.js";
+import { expected, habit, insights } from "./engines.mjs";
 import { consumed, friends, isBack, monthOf } from "./paisa.mjs";
 import { allEntries, allMeta, patchMeta, todayIST } from "./store.js";
 import * as W from "./widgets.js";
@@ -15,7 +16,7 @@ const FIRST = 8;
 
 export function createViews({ onScan, shop, say, onRemind, onClose, onAsked, onOpen, toast }) {
   let open = null; // nameKey of the customer on screen
-  let query = "", group = "ask", band = null, span = 7, all = false;
+  let query = "", group = "ask", band = null, span = 7, ahead = 7, all = false, tab = "today";
   let reminder = null; // { key, text, file } last reminder heard
   let scrollBack = 0;
   let data = null;
@@ -59,7 +60,7 @@ export function createViews({ onScan, shop, say, onRemind, onClose, onAsked, onO
     input.setAttribute("aria-label", t("find"));
     input.value = query;
     const list = el("ul", "rows"), foot = el("div");
-    const seg = pickOne(t("people"), Object.entries(groups).map(([id, g]) => [id, t("f_" + id), g.length]), band === null ? group : "", (id) => { group = id; band = null; all = false; paintHome(data); });
+    const seg = pickOne(t("people"), Object.entries(groups).map(([id, g]) => [id, t("f_" + id), g.length]), band === null ? group : "", (id) => { group = id; band = null; all = false; paint(data); });
     const fill = () => {
       const q = query.trim().toLowerCase();
       const hits = q ? everyone.filter((c) => c.name.toLowerCase().includes(q) || c.key.includes(q)) : band !== null ? everyone.filter((c) => c.balance > 0 && inBand(c, d.today)) : groups[group];
@@ -75,27 +76,32 @@ export function createViews({ onScan, shop, say, onRemind, onClose, onAsked, onO
 
   const tries = (lines) => box("div", "tries inline", ...lines.map((line) => { const b = button("chip", line, () => say(line)); b.lang = "hi"; return b; }));
 
-  function paintHome(d) {
-    const page = $("home");
-    const keep = page.offsetHeight;
-    page.style.minHeight = keep + "px"; // no jump while the widgets are rebuilt
-    if (!d.people.length) {
-      page.replaceChildren(box("section", "tile w-empty", el("h1", "", t("emptyT")), el("p", "sub", t("emptyB"))), tries(t("tries").slice(1, 3)), toggles());
-    } else {
+  const pages = {
+    today(d) {
+      if (!d.people.length) return [box("section", "tile w-empty", el("h1", "", t("emptyT")), el("p", "sub", t("emptyB"))), tries(t("tries").slice(1, 2)), W.scanTile(onScan)];
       const ask = d.ranked.ask;
-      page.replaceChildren(...[
+      return [
         box("section", "tile w-say", box("p", "sum", roll(el("strong"), "due", d.sums.due), el("span", "", `${t("collectT")}, ${t("from", { n: d.sums.owing })}`)), el("p", "sub sayhint", t("sayT")), tries(t("tries"))),
-        ask.length ? W.deck(ask, reason, async (c) => { await show(c.key); onRemind(c, d.meta[c.key]?.lang || "hi-IN"); }) : null,
-        d.sums.due ? W.ring(d.sums.bands, d.sums.due, band, (i) => { band = i; all = false; paintHome(data); }) : null,
-        W.back(cameBack(d.entries, d.meta, addDays(d.today, -30)), show), W.scanTile(onScan),
-        W.today(d.sums, onClose), W.book(d.entries), toggles(),
-        W.bars(flow(d.entries, d.today, span), span, (n) => { span = n; paintHome(data); }),
-        ask.length ? W.slider(ask, d.sums.due) : null,
-        W.promises(d.people.filter((c) => c.balance > 0), d.today, show), people(d),
-      ].filter(Boolean));
-    }
-    page.style.minHeight = "";
-  }
+        ask.length ? W.deck(ask, reason, remind) : null, W.book(d.entries), W.today(d.sums, onClose),
+        W.back(cameBack(d.entries, d.meta, addDays(d.today, -30)), show), W.notes(insights(d.entries, d.people, d.today), show, 3),
+      ];
+    },
+    customers(d) {
+      if (!d.people.length) return pages.today(d);
+      return [people(d), W.promises(d.people.filter((c) => c.balance > 0), d.today, show), W.scanTile(onScan)];
+    },
+    reports(d) {
+      if (!d.people.length) return pages.today(d);
+      return [
+        W.coming(expected(d.people, d.today, ahead), ahead, (n) => { ahead = n; paint(data); }, show), W.notes(insights(d.entries, d.people, d.today), show),
+        d.sums.due ? W.ring(d.sums.bands, d.sums.due, band, (i) => { band = i; all = false; paint(data); }) : null,
+        W.bars(flow(d.entries, d.today, span), span, (n) => { span = n; paint(data); }),
+        d.ranked.ask.length ? W.slider(d.ranked.ask, d.sums.due) : null, band !== null ? people(d) : null, tries(t("triesReports")),
+      ];
+    },
+    money: (d) => mine(d),
+  };
+  const remind = async (c) => { await show(c.key); onRemind(c, data.meta[c.key]?.lang || "hi-IN"); };
 
   const link = (c, today) => `${location.origin}/s#${packStatement(statementOf(c, shop(), today))}`;
 
@@ -148,13 +154,14 @@ export function createViews({ onScan, shop, say, onRemind, onClose, onAsked, onO
     const ranked = [...d.ranked.ask, ...d.ranked.wait, ...d.ranked.rest];
     const c = open && (ranked.find((x) => x.key === open) || d.people.find((x) => x.key === open));
     page.hidden = !c;
-    $("home").hidden = Boolean(c);
     if (!c) { open = null; page.replaceChildren(); return; }
     const name = el("h1", "", c.name);
     name.tabIndex = -1;
     const facts = [];
     if (c.balance > 0 && c.promise) facts.push(t(c.promise.date <= d.today ? "why_promise_due" : "why_promised", { d: niceDate(c.promise.date) }));
     if (c.balance > 0 && c.age > 1) facts.push(t("why_old", { n: c.age }));
+    const usual = habit(c.list);
+    if (usual !== null) facts.push(t("usual", { n: usual }));
     if (c.asked) facts.push(t("askedOn", { d: niceDate(c.asked) }).replace(/[.।]$/, ""));
     const url = link(c, d.today);
     const see = el("a", "pill", t("see"));
@@ -178,33 +185,38 @@ export function createViews({ onScan, shop, say, onRemind, onClose, onAsked, onO
     ].filter(Boolean));
   }
 
-  function paintMine(d) {
-    const page = $("mine");
-    if (!d.mine.length) {
-      page.replaceChildren(box("section", "tile w-empty", el("h1", "", t("mineEmptyT")), el("p", "sub", t("mineEmptyB"))), tries(t("triesMine")), toggles());
-      return;
-    }
+  function mine(d) {
+    if (!d.mine.length) return [box("section", "tile w-empty", el("h1", "", t("mineEmptyT")), el("p", "sub", t("mineEmptyB"))), tries(t("triesMine"))];
     const m = monthOf(d.mine, d.today), owed = friends(d.mine);
     const limit = Number(localStorage.getItem(LIMIT_KEY)) || Math.max(1000, Math.ceil((m.spent * 1.25) / 500) * 500);
     const facts = [t("spentToday", { amt: money(m.today) })];
     if (m.byMonthEnd !== null && m.daysLeft > 0) facts.push(t("pace", { amt: money(m.byMonthEnd) }));
     if (m.left > m.spent) facts.push(t("leftHand", { left: money(m.left) }));
-    page.replaceChildren(...[
+    return [
       W.budget(m.spent, limit, Boolean(localStorage.getItem(LIMIT_KEY)), (v) => { localStorage.setItem(LIMIT_KEY, v); refresh(); }),
       W.heat(m.rows, consumed, d.today), tries(t("triesMine")),
       tile("w-facts", t("spentT", { month: monthName(d.today) }), ...facts.map((f) => el("p", "m", f))),
       owed.length ? tile("w-friends", t("friendsT"), box("ul", "rows", ...owed.map((f) => box("li", "entry", face(f.name), box("span", "who", el("span", "name", f.name), el("span", "why", t(f.owes > 0 ? "owesYou" : "youOwe"))), rupees(f.owes, "amt"))))) : null,
-      m.cats.length ? W.where(m.cats) : null, toggles(),
+      m.cats.length ? W.where(m.cats) : null,
       tile("w-log", t("entriesT"), box("ul", "rows log", ...m.rows.slice(0, 40).map((e) =>
         box("li", "entry" + (isBack(e) ? " pay" : ""), el("span", "day", dayLabel(e.date, d.today)),
           box("span", "who", el("span", "kind", isBack(e) ? t("gaveBack", { name: e.split.with }) : e.item),
             el("span", "why m", e.split && !isBack(e) ? `${e.split.with}. ${t("yourShare", { amt: money(consumed(e)) })}` : t("cats")[e.category] || t("cats").other)),
           rupees(e.amount, "amt" + (isBack(e) ? " in" : "")))))),
-    ].filter(Boolean));
+    ];
   }
 
   let painting = Promise.resolve();
-  const paint = (d) => { paintPerson(d); paintHome(d); paintMine(d); };
+  // Only the page on screen is built.
+  function paint(d) {
+    paintPerson(d);
+    for (const id of ["today", "customers", "reports", "money", "settings"]) $(id).hidden = Boolean(open) || id !== tab;
+    if (open || tab === "settings") return;
+    const page = $(tab);
+    page.style.minHeight = page.offsetHeight + "px"; // no jump while the widgets are rebuilt
+    page.replaceChildren(...pages[tab](d).filter(Boolean));
+    page.style.minHeight = "";
+  }
   function refresh() {
     painting = painting.catch(() => {}).then(load).then(paint);
     return painting;
@@ -227,7 +239,15 @@ export function createViews({ onScan, shop, say, onRemind, onClose, onAsked, onO
   addEventListener("popstate", (e) => { if (open || e.state?.c) show(e.state?.c || null, true); });
 
   return {
-    refresh, show, open: () => open,
+    refresh, show, open: () => open, tab: () => tab,
+    async go(next) {
+      const swap = () => { tab = next; open = null; band = null; if (data) paint(data); scrollTo(0, 0); };
+      if (open) onOpen("");
+      if (data && document.startViewTransition && !calm.matches) await document.startViewTransition(swap).updateCallbackDone;
+      else swap();
+      return refresh();
+    },
+    point: (cls) => { const n = document.querySelector(cls); n?.scrollIntoView({ block: "center" }); n?.classList.add("look"); setTimeout(() => n?.classList.remove("look"), 2600); },
     // On a laptop the customer just spoken about opens beside the conversation; on a phone the page stays put.
     spokeOf: (key) => (WIDE.matches && key && key !== open ? show(key) : refresh()),
     heardReminder: async (key, text, file) => {

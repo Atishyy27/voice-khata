@@ -1,4 +1,4 @@
-import { addDays, collect, daysBetween, lastWeekday, promiseDate, totals, type MetaMap } from "./book";
+import { addDays, collect, daysBetween, lastWeekday, unpaid, promiseDate, totals, type MetaMap } from "./book";
 import { extractAmount } from "./numbers";
 import type { Customer, Entry, Intent, ParsedEntry, SessionState, TurnResult, Op, Reply } from "./types";
 
@@ -206,6 +206,10 @@ function runAdd(state: SessionState, intent: Intent, ctx: Ctx, forced?: Customer
   // "Sita ko 100 udhaar, parso degi": the entry and the promised day come from one sentence.
   const day = promiseDate(ctx.today, intent.due);
   const who = made[0].nameKey;
+  // Before more goes out: how long the oldest unpaid part has waited.
+  const was = made.length === 1 && made[0].direction === "credit" ? unpaid(state.entries.filter((e) => e.nameKey === who))[0] : undefined;
+  const waited = was ? daysBetween(was.date, ctx.today) : 0;
+  if (reply.key === "added" && waited >= WARN_DAYS) reply.waited = waited;
   const promised = day && made.every((e) => e.nameKey === who && e.direction === "credit") && balance(entries, who) > 0;
   return {
     ops,
@@ -227,7 +231,14 @@ function target(state: SessionState, of: Intent["of"]): Entry | undefined {
     .sort((a, b) => (a.date + a.at < b.date + b.at ? 1 : -1))[0];
 }
 
-function runCorrect(state: SessionState, intent: Intent): TurnResult {
+function runCorrect(state: SessionState, intent: Intent, ctx: Ctx): TurnResult {
+  // Something not yet written is being asked about, so "nahi, sau" changes that, never an older entry.
+  const held = state.pending?.intent;
+  if (held?.kind === "add" && held.entries?.length === 1 && !intent.of?.nameKey) {
+    const f = intent.fix ?? {};
+    const e = { ...held.entries[0], ...(f.amount ? { amount: f.amount } : {}), ...(f.direction ? { direction: f.direction } : {}), ...(f.nameKey ? { name: f.name || f.nameKey, nameKey: f.nameKey } : {}) };
+    return runAdd(withState(state, { pending: undefined }), { ...held, entries: [e] }, ctx);
+  }
   const target_ = target(state, intent.of);
   const id = target_?.id ?? "";
   if (!target_) return { ops: [], reply: { key: "nothing_to_fix" }, state: withState(state, { pending: undefined }) };
@@ -304,6 +315,10 @@ function runCustomer(state: SessionState, intent: Intent, ctx: Ctx, forced?: Cus
     if (due <= 0) return { ops: [], reply: { key: "total", name, balance: due }, state: cleared };
     return runAdd(cleared, { kind: "add", entries: [{ name, nameKey, amount: due, direction: "payment", dayOffset: 0 }] }, ctx, r.c);
   }
+  if (intent.kind === "remind") {
+    if (due <= 0) return { ops: [], reply: { key: "total", name, balance: due }, state: cleared };
+    return { ops: [], reply: { key: "done" }, app: { do: "remind", nameKey }, state: cleared };
+  }
   if (intent.kind === "query_history") {
     const items = state.entries.filter((e) => e.nameKey === nameKey).sort((a, b) => (a.date + a.at < b.date + b.at ? 1 : -1)).slice(0, 3)
       .map((e) => ({ amount: e.amount, direction: e.direction }));
@@ -329,6 +344,7 @@ function runCustomer(state: SessionState, intent: Intent, ctx: Ctx, forced?: Cus
 }
 
 const ASK_ALOUD = 3;
+const WARN_DAYS = 45;
 
 function runCollect(state: SessionState, ctx: Ctx): TurnResult {
   const items = collect(state.entries, ctx.meta ?? {}, ctx.today).ask.slice(0, ASK_ALOUD)
@@ -437,14 +453,24 @@ export function applyIntent(state: SessionState, intent: Intent, ctx: Ctx): Turn
       return r.state.pending ? r : { ...r, state: { ...r.state, pending: undefined } };
     }
     case "correct":
-      return runCorrect(state, intent);
+      return runCorrect(state, intent, ctx);
+    case "halve": {
+      const last = target(state, intent.of);
+      if (!last || last.amount < 2) return { ops: [], reply: { key: "nothing_to_fix" }, state: withState(state, {}) };
+      return runCorrect(withState(state, { pending: undefined }), { kind: "correct", of: { nameKey: last.nameKey, amount: last.amount }, fix: { amount: Math.round(last.amount / 2) } }, ctx);
+    }
+    case "query_shop":
+      return { ops: [], reply: { key: "shop", due: totals(state.entries, ctx.meta ?? {}, ctx.today).due }, state: withState(state, { pending: undefined }) };
     case "remove_last":
       return runRemoveLast(state, intent);
     case "settle":
     case "query_history":
     case "rename":
     case "set_phone":
+    case "remind":
       return runCustomer(state, intent, ctx);
+    case "app":
+      return { ops: [], reply: { key: intent.app?.do === "help" ? "can" : "done" }, app: intent.app, state: withState(state, {}) };
     case "query_total":
       return runTotal(state, intent);
     case "query_collect":
@@ -487,7 +513,7 @@ export function applyIntent(state: SessionState, intent: Intent, ctx: Ctx): Turn
       if (p.kind === "add") return runAdd(cleared, p, ctx, pick);
       if (p.kind === "query_total") return runTotal(cleared, p, pick);
       if (p.kind === "promise") return runPromise(cleared, p, ctx, pick);
-      if (["settle", "query_history", "rename", "set_phone"].includes(p.kind)) return runCustomer(cleared, p, ctx, pick);
+      if (["settle", "query_history", "rename", "set_phone", "remind"].includes(p.kind)) return runCustomer(cleared, p, ctx, pick);
       return help(cleared);
     }
     default:

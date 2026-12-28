@@ -27,6 +27,12 @@ const S = [
   ["ta", "khata", [["மோகனுக்கு இருநூறு ரூபாய் கடன் எழுது", [cr("mohan verma", 200)]], ["சுனிதா நூறு ரூபாய் கொடுத்தார்", [pay("sunita", 100)]]]],
   ["kn", "khata", [["ಮೋಹನ್‌ಗೆ ಮುನ್ನೂರು ರೂಪಾಯಿ ಸಾಲ ಬರೆಯಿರಿ", [cr("mohan verma", 300)]], ["ರಾಜು ಎಲ್ಲಾ ಹಣ ಕೊಟ್ಟರು", [pay("raju", 50)]]]],
   ["hi", "khata", [["Ramesh Gupta ka 500 udhaar", /नया ग्राहक/], ["nahi", /कुछ नहीं/], ["Rita ka 120 udhaar likho", /नया ग्राहक/], ["Sita Devi", [cr("sita devi", 120)]]]],
+  // A real first try by the owner, 28 Dec 2026.
+  ["hi", "khata", [["hello mere balance kitna hai", /₹3,650/], ["meree khate me kitne rs hai", /₹3,650/], ["ojasv ka 400 udhar", /ojasv/i], ["हाँ", [cr("ojasv", 400)]], ["usme se wait adha to mera hi hai", ["~ ojasv 200"]]]],
+  // The assistant runs the app itself, and finds the right book from any page. "> x" is an act on the app.
+  ["hi", "khata", [["reports dikhao", ["> go reports"]], ["dark mode kar do", ["> set dark true"]], ["rakam chhupa do", ["> set hide true"]], ["Mohan ko yaad dilao", ["> remind mohan verma"]]]],
+  ["hi", "khata", [["chai 20 auto 50", ["> go money", "$ 20", "$ 50"]], ["Mohan ka 60 udhaar likho", ["> go today", cr("mohan verma", 60)]]]],
+  ["en", "kharcha", [["open settings", ["> go settings"]], ["speak in Tamil", ["> language ta-IN"]], ["what can you do", ["> help"]], ["who should I collect from today", /Ask|Nobody/]]],
   ["hi", "kharcha", [["chai 20, auto 50 aur sabzi dhai sau", ["$ 20", "$ 50", "$ 250"]], ["Priya ke saath lunch 500 ka, aadha mera", ["$ 500/250"]], ["Rahul ne sab paise wapas de diye", ["$ 300/0"]], ["nahi woh sabzi 150 ki thi", ["~ sabzi 150"]]]],
   ["hi", "kharcha", [["is mahine khane pe kitna gaya", /₹/], ["kal petrol 2 litre 105 wala dalwaya", ["$ 210"]], ["bijli bill nahi 950 tha", ["~ bijli bill 950"]], ["aakhri wala hata do", ["- 210"]]]],
 ];
@@ -43,7 +49,7 @@ async function run([l, mode, turns]) {
   await p;
   for (const [text, want] of turns) {
     got = [];
-    p = wait((m) => m.t === "say" || m.t === "error");
+    p = wait((m) => m.t === "say" || m.t === "error" || (m.t === "app" && m.do === "remind"));
     ws.send(JSON.stringify({ t: "text", text }));
     const m = await p, reply = m?.text ?? m?.message ?? "no answer";
     const did = [];
@@ -53,10 +59,11 @@ async function run([l, mode, turns]) {
       else if (o.op === "remove") { book.delete(o.id); did.push(old?.item ? `- ${old.amount}` : `- ${old?.nameKey} ${old?.amount}`); }
       else { Object.assign(old, o.patch); did.push(o.patch.nameKey && !o.patch.amount ? `= ${old.nameKey}` : `~ ${old.item && old.id.startsWith("k") ? old.item : old.nameKey ?? old.item} ${old.amount}`); }
     }
+    for (const a of got.filter((x) => x.t === "app")) did.push(["> " + a.do, a.to ?? a.what ?? a.nameKey ?? a.lang, a.on].filter((v) => v !== undefined).join(" "));
     const pr = got.find((x) => x.t === "promise");
     if (pr) did.push(`@ ${pr.nameKey} ${pr.promise.date}`);
     const loose = (s) => s.replace(/^~ (sabzi|सब्ज़ी)/, "~ sabzi");
-    const ok = want instanceof RegExp ? !did.filter((d) => d[0] !== "@").length && want.test(reply) : [...new Set(did)].map(loose).sort().join() === [...want].sort().join();
+    const ok = want instanceof RegExp ? !did.filter((d) => d[0] !== "@" && d[0] !== ">").length && want.test(reply) : [...new Set(did)].map(loose).sort().join() === [...want].sort().join();
     const money = !ok && did.some((d) => "+-~$".includes(d[0]));
     out.push({ ok, money, text, did: did.join("; ") || "nothing written", want: String(want), reply });
   }
@@ -65,7 +72,8 @@ async function run([l, mode, turns]) {
 }
 const results = [];
 let next = 0;
-await Promise.all([0, 1, 2, 3].map(async () => { while (next < S.length) results.push(...(await run(S[next++]).catch((e) => [{ ok: false, text: e.message, did: "", want: "" }]))); }));
+// Three at a time: a faster run meets the speech service's limit per minute, which no shop would.
+await Promise.all([0, 1, 2].map(async () => { while (next < S.length) results.push(...(await run(S[next++]).catch((e) => [{ ok: false, text: e.message, did: "", want: "" }]))); }));
 for (const r of results) if (!r.ok) console.log(`${r.money ? "WRONG MONEY" : "missed"}  ${r.text}\n   did: ${r.did} | "${r.reply}"\n   want: ${r.want}`);
 console.log(`${results.filter((r) => r.ok).length}/${results.length} right, ${results.filter((r) => r.money).length} wrote something wrong`);
 process.exit(results.every((r) => r.ok) ? 0 : 1);

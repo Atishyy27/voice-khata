@@ -47,7 +47,7 @@ export function toRows(raw: any, text: string, today: string): ScanRow[] {
     const name = String(r?.name ?? "").replace(/[^\p{L}\p{M}\s.'-]/gu, " ").replace(/\s+/g, " ").trim().slice(0, 60);
     const amount = Number(r?.amount);
     // An amount that is not on the page was made up, so the row is dropped.
-    if (!name || !Number.isInteger(amount) || amount <= 0 || amount > 10_000_000 || !seen.has(amount)) continue;
+    if (name.length < 2 || !Number.isInteger(amount) || amount <= 0 || amount > 10_000_000 || !seen.has(amount)) continue;
     const date = rowDate(r.date, today);
     const note = String(r.note ?? "").trim().slice(0, 80);
     // The model claimed to know the side of a number whose column was lost (28 Dec 2026). Only the words on the line count.

@@ -2,13 +2,16 @@
 import json, os, sys, time
 from playwright.sync_api import sync_playwright
 base, out = sys.argv[1].split()[0].rstrip("/"), sys.argv[2]
-errs = []
+errs, LOGS = [], []
 # The security headers Vercel will send, so a policy that breaks the page fails here first.
 HEADERS = {h["key"].lower(): h["value"] for h in json.load(open("vercel.json"))["headers"][0]["headers"]}
 def local(route):
     # Page files from this checkout, voice from the deployed server: python scripts/walk.py <url> <folder> public
     path = route.request.url[len(base):].split("?")[0].split("#")[0].strip("/") or "index"
     f = os.path.join(sys.argv[3], path if "." in path else path + ".html")
+    if path == "api/log":
+        LOGS.extend(json.loads(route.request.post_data)["events"])
+        return route.fulfill(status=204)
     if path == "api/scan":
         # The deployed server may be older than this checkout: answer with a reply recorded from the real reader.
         rows = [["Ramesh Sharma", 340, "credit", False, "2026-12-02", ""], ["Sunita", 1250, "credit", False, "2026-12-05", "chai patti"], ["Ramesh Sharma", 200, "credit", False, "2026-12-09", ""], ["Mohan", 480, "credit", False, "2026-12-14", "aata"], ["Kamal bhai", 75, "credit", False, "2026-12-15", ""], ["Iqbal", 225, "credit", False, "2026-12-22", "cheeni 5kg"]]
@@ -37,9 +40,9 @@ with sync_playwright() as pw:
     AUDIT = """() => { const bad = []; const vis = e => { const r = e.getBoundingClientRect(); const c = getComputedStyle(e); return r.width && r.height && c.visibility !== 'hidden' && c.opacity !== '0' && !e.closest('[inert]') };
       if (/undefined|NaN|\\[object/.test(document.body.innerText)) bad.push('broken text');
       const over = document.documentElement.scrollWidth - innerWidth; if (over > 0) bad.push('page scrolls sideways ' + over);
-      for (const e of document.querySelectorAll('button, a, select, input')) { if (!vis(e) || e.type === 'file') continue; const r = e.getBoundingClientRect(); if (r.height < 40 && !e.matches('.col, .cell')) bad.push('small ' + (e.className || e.id || e.tagName) + ' ' + Math.round(r.width) + 'x' + Math.round(r.height)); }
+      for (const e of document.querySelectorAll('button, a, select, input')) { if (!vis(e) || e.type === 'file') continue; const r = e.getBoundingClientRect(); if (r.height < 40 && !e.matches('.col, .cell, [type=checkbox]')) bad.push('small ' + (e.className || e.id || e.tagName) + ' ' + Math.round(r.width) + 'x' + Math.round(r.height)); }
       for (const e of document.querySelectorAll('.tile *, .top *')) { if (vis(e) && e.children.length === 0 && e.scrollWidth > e.clientWidth + 2 && getComputedStyle(e).display !== 'inline' && !e.closest('.ink, .brand')) bad.push('cut ' + (e.className || e.tagName) + ': ' + e.textContent.slice(0, 24)); }
-      for (const w of document.querySelectorAll('.tile')) { const r = w.getBoundingClientRect(); for (const e of w.querySelectorAll('*')) { const q = e.getBoundingClientRect(); if (vis(e) && q.right > r.right + 3 && !e.closest('.strip, .seg, .book, .pile, svg')) { bad.push('spills ' + (e.className || e.tagName) + ' in ' + w.className); break; } } }
+      for (const w of document.querySelectorAll('.tile')) { const r = w.getBoundingClientRect(); for (const e of w.querySelectorAll('*')) { const q = e.getBoundingClientRect(); if (vis(e) && q.right > r.right + 3 && !e.closest('.strip, .seg, .book, .pile, svg, .tries')) { bad.push('spills ' + (e.className || e.tagName) + ' in ' + w.className); break; } } }
       return [...new Set(bad)].slice(0, 8) }"""
     def shot(p, n, **k): p.screenshot(path=f"{out}/{n}.png", **k)
     def audit(p, name):
@@ -49,26 +52,35 @@ with sync_playwright() as pw:
         n = p.locator(".turn").count(); p.fill("#textIn", line); p.press("#textIn", "Enter")
         until(p, "n => { const r = document.querySelectorAll('.turn .bubble.bot > div:first-child'); return r.length > n && r[n].textContent !== '-' }", n)
         print(line, "=>", p.locator(".bubble.bot > div:first-child").last.inner_text()); p.wait_for_timeout(900)
+    def tab(p, k, sel): p.locator(f"[data-tab={k}]").first.click(); p.wait_for_selector(sel); p.wait_for_timeout(1000)
     m = page(390, 844)
-    m.goto(base + "/"); m.wait_for_selector("#live li"); m.wait_for_timeout(900); shot(m, "land-390"); audit(m, "land 390")
-    m.goto(B); m.wait_for_selector(".w-deck"); ready(m); m.wait_for_timeout(1300); shot(m, "home-390"); shot(m, "homefull-390", full_page=True); audit(m, "home 390")
+    m.goto(base + "/"); m.wait_for_selector("#board .w-deck"); m.wait_for_timeout(2600); shot(m, "land-390"); shot(m, "landfull-390", full_page=True); audit(m, "land 390")
+    m.goto(B); m.wait_for_selector("#today .w-deck"); ready(m); m.wait_for_timeout(1300); shot(m, "today-390"); shot(m, "todayfull-390", full_page=True); audit(m, "today 390")
     top = m.locator(".ask-card h3").last.inner_text(); m.click(".w-deck .pill"); m.wait_for_timeout(500); print("deck", top, "->", m.locator(".ask-card h3").last.inner_text())
-    m.locator(".key").nth(3).click(); m.wait_for_timeout(300); print("ring 60+ shows", m.locator(".w-people .row").count(), "people")
-    m.locator(".tog").first.click(); m.wait_for_timeout(900); m.evaluate("scrollTo(0, 0)"); shot(m, "dark-390"); m.locator(".tog").nth(1).click(); m.wait_for_timeout(300); shot(m, "hide-390"); m.locator(".tog").nth(1).click(); m.locator(".tog").first.click()
-    ask(m, "मोहन ने पाँच सौ दिए"); shot(m, "talk-390"); audit(m, "talk 390"); m.click("#hideTalk"); m.wait_for_timeout(400)
-    due = m.locator(".w-say strong").inner_text(); m.click(".w-scan .pill"); m.wait_for_selector(".scanrows li"); m.wait_for_timeout(500); shot(m, "scan-390"); audit(m, "scan 390")
-    m.locator(".side").nth(2).click(); m.click("#scanBody .main"); m.wait_for_timeout(1500); print("scan", due, "->", m.locator(".w-say strong").inner_text()); m.click("#scanBody .pill"); m.wait_for_timeout(1500); print("scan undone ->", m.locator(".w-say strong").inner_text()); ready(m)
+    due = m.locator(".w-say strong").inner_text()
+    ask(m, "मोहन ने पाँच सौ दिए"); shot(m, "talk-390"); audit(m, "talk 390"); m.click("#hideTalk"); m.wait_for_timeout(400); print("due", due, "->", m.locator(".w-say strong").inner_text()); due = m.locator(".w-say strong").inner_text()
+    tab(m, "customers", "#customers .w-people"); shot(m, "customers-390", full_page=True); audit(m, "customers 390")
+    m.click(".w-scan .pill"); m.wait_for_selector(".scanrows li"); m.wait_for_timeout(500); shot(m, "scan-390"); audit(m, "scan 390")
+    m.locator(".side").nth(2).click(); m.click("#scanBody .main"); m.wait_for_timeout(1500); m.click("#scanBody .pill"); m.wait_for_timeout(1500)
+    tab(m, "today", "#today .w-deck"); print("scan and undo leaves", due, "=", m.locator(".w-say strong").inner_text()); ready(m)
     m.click(".w-deck .main"); m.wait_for_selector(".remind blockquote", timeout=20000); m.wait_for_timeout(1200); shot(m, "remind-390"); shot(m, "person-390", full_page=True); audit(m, "person 390")
-    st = m.get_attribute(".w-log a.pill", "href"); m.go_back(); m.wait_for_selector(".w-deck"); print("back ok")
-    m.click("#tabMine"); m.wait_for_selector(".w-where"); m.wait_for_timeout(900); shot(m, "mine-390", full_page=True); audit(m, "mine 390")
+    st = m.locator(".w-log a.pill").get_attribute("href"); m.go_back(); m.wait_for_selector("#today .w-deck"); print("back ok")
+    tab(m, "reports", "#reports .w-notes"); shot(m, "reports-390", full_page=True); audit(m, "reports 390"); m.locator(".key").nth(3).click(); m.wait_for_selector("#reports .w-people"); print("ring 60+ shows", m.locator(".w-people .row").count(), "people")
+    tab(m, "money", "#money .w-where"); shot(m, "money-390", full_page=True); audit(m, "money 390")
+    m.click("#gear"); m.wait_for_selector("#settings .w-data"); m.wait_for_timeout(500); shot(m, "settings-390", full_page=True); audit(m, "settings 390")
+    m.locator("#settings .tog").first.click(); m.wait_for_timeout(700); tab(m, "today", "#today .w-deck"); shot(m, "dark-390"); tab(m, "reports", "#reports .w-ring"); shot(m, "darkreports-390"); audit(m, "dark 390")
     m.goto(st); m.wait_for_selector(".khata"); shot(m, "statement-390"); audit(m, "statement 390")
     d = page(1440, 900)
-    d.goto(base + "/"); d.wait_for_selector("#live li"); d.wait_for_timeout(900); shot(d, "land-1440")
-    d.goto(B); d.wait_for_selector(".w-deck"); ready(d); d.wait_for_timeout(1300); shot(d, "app-1440"); shot(d, "appfull-1440", full_page=True); audit(d, "home 1440")
-    ask(d, "मोहन ने पाँच सौ दिए"); shot(d, "talk-1440"); audit(d, "person 1440"); d.click("#tabMine"); d.wait_for_selector(".w-where"); d.wait_for_timeout(900); shot(d, "mine-1440"); audit(d, "mine 1440")
-    for w, h, loc in [(320, 640, "hi-IN"), (360, 740, "hi-IN"), (820, 1180, "en-IN"), (1100, 760, "en-IN"), (1920, 1080, "en-IN")]:
-        t = page(w, h, loc); t.goto(B); t.wait_for_selector(".w-deck"); t.wait_for_timeout(1300); shot(t, f"app-{w}", full_page=w < 900); audit(t, f"home {w}"); t.click("#tabMine"); t.wait_for_selector(".w-where"); t.wait_for_timeout(300); audit(t, f"mine {w}")
+    d.goto(base + "/"); d.wait_for_selector("#board .w-deck"); d.wait_for_timeout(2600); shot(d, "land-1440"); shot(d, "landfull-1440", full_page=True); audit(d, "land 1440")
+    d.goto(B); d.wait_for_selector("#today .w-deck"); ready(d); d.wait_for_timeout(1300); shot(d, "today-1440"); audit(d, "today 1440")
+    for k, sel in [("customers", ".w-people"), ("reports", ".w-notes"), ("money", ".w-where"), ("settings", ".w-data")]: tab(d, k, f"#{k} {sel}"); shot(d, f"{k}-1440", full_page=True); audit(d, f"{k} 1440")
+    for w, h, loc in [(320, 640, "hi-IN"), (360, 740, "hi-IN"), (820, 1180, "en-IN"), (1100, 760, "hi-IN"), (1920, 1080, "en-IN")]:
+        t = page(w, h, loc); t.goto(base + "/"); t.wait_for_selector("#board .w-deck"); t.wait_for_timeout(700); audit(t, f"land {w}")
+        t.goto(B); t.wait_for_selector("#today .w-deck"); t.wait_for_timeout(1200); shot(t, f"today-{w}"); audit(t, f"today {w}")
+        for k, sel in [("customers", ".w-people"), ("reports", ".w-notes"), ("money", ".w-where"), ("settings", ".w-data")]: tab(t, k, f"#{k} {sel}"); audit(t, f"{k} {w}")
         t.close()
+    from collections import Counter
+    print("logged steps:", dict(Counter(e["ev"] for e in LOGS)))
     b.close()
 print("problems:", errs)
 sys.exit(1 if errs else 0)

@@ -81,18 +81,17 @@ let prefs = {};
 try { prefs = JSON.parse(localStorage.getItem("vk-prefs")) || {}; } catch {}
 export const pref = (k) => Boolean(prefs[k]);
 export function applyPrefs() { for (const [k] of PREFS) document.documentElement.classList.toggle("p-" + k, pref(k)); }
-export function toggles(onChange) {
+export function setPref(k, on) {
+  prefs[k] = on;
+  localStorage.setItem("vk-prefs", JSON.stringify(prefs));
+  const go = () => { applyPrefs(); for (const b of document.querySelectorAll(`[data-pref="${k}"]`)) b.setAttribute("aria-checked", String(on)); };
+  k === "dark" && document.startViewTransition && !calm.matches ? document.startViewTransition(go) : go();
+}
+export function toggles() {
   const w = tile("toggles");
   for (const [k, ic] of PREFS) {
-    const b = button("tog", undefined, () => {
-      prefs[k] = !pref(k);
-      localStorage.setItem("vk-prefs", JSON.stringify(prefs));
-      b.setAttribute("aria-checked", String(pref(k)));
-      buzz();
-      const go = () => applyPrefs();
-      k === "dark" && document.startViewTransition && !calm.matches ? document.startViewTransition(go) : go();
-      onChange?.(k);
-    });
+    const b = button("tog", undefined, () => { setPref(k, !pref(k)); buzz(); });
+    b.dataset.pref = k;
     b.setAttribute("role", "switch");
     b.setAttribute("aria-checked", String(pref(k)));
     b.append(icon(ic), el("span", "", t("tog_" + k)), el("i", "knob"));

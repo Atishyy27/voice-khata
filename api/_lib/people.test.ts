@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { answerPending, applyIntent, balance, matchCustomers, sound } from "./ledger";
-import { workOut } from "./numbers";
-import { crossCheck, directions } from "./session";
-import { chosenCustomer, isUndo, namesOther, onlySaidNames } from "./spoken";
+import { priceInWords, workOut } from "./numbers";
+import { crossCheck, directions, pastWeekday } from "./session";
+import { toIntent, toKharchaIntent } from "./parse";
+import { aboutShop, chosenCustomer, isHalf, isUndo, namesOther, onlySaidNames } from "./spoken";
 import type { Entry, SessionState } from "./types";
 
 const c = (name: string): Entry => ({ id: name, name, nameKey: name.toLowerCase(), amount: 100, direction: "credit", date: "2026-12-20", at: "2026-12-20T05:00:00Z" });
@@ -45,6 +46,10 @@ describe("what the counter really says", () => {
     expect(workOut("2*50", "do kilo pachaas wali")).toBe(100);
     for (const bad of ["2*99", "2**45", "45;alert(1)", "-2*45", ""]) expect(workOut(bad, "2 kilo 45 wala")).toBeNull();
   });
+  it("reads quantity and rate from plain words when the model does not", () => {
+    for (const [t, want] of [["3 packet doodh 32 wala aur ek bread 40 ki, udhaar", 136], ["petrol 2 litre 105 wala dalwaya", 210], ["2 kilo cheeni 45 rupaye kilo", 90], ["२ किलो चीनी ४५ वाली", 90], ["1.5 kilo dal 120 wali", 180]] as const) expect(priceInWords(t)).toBe(want);
+    for (const t of ["Mohan ka 340 udhaar", "5 kilo atta 225 ka", "2 kilo cheeni", "Mohan 100, Sita 200"]) expect(priceInWords(t)).toBeNull();
+  });
   it("changes the entry he named, not the last one", () => {
     const state = { entries: book, lastIds: ["Sita Devi"] };
     const intent = crossCheck({ kind: "correct", fix: { amount: 20, nameKey: "mohan", name: "Mohan" } }, "Mohan ka 100 nahi 20 tha");
@@ -58,6 +63,10 @@ describe("what the counter really says", () => {
     expect(fix("Raju ne 50 jama kiye aur 70 ka naya saman liya", e(70, "credit"), e(0, "payment"))).toEqual(["70 credit", "50 payment"]);
     expect(fix("राजू का ५०० उधार, कल 200 दिया था", e(500, "credit"), e(200, "payment"))).toEqual(["500 credit", "200 payment"]);
     expect(fix("udhaar 500 aur jama 200", e(500, "credit"), e(200, "payment"))).toEqual(["500 credit", "200 payment"]);
+    expect(fix("Raju ne 50 jama kiye aur 70 ka naya saman liya", e(70, "credit"), e(70, "credit"))).toEqual(["70 credit", "50 payment"]);
+    expect(pastWeekday("pichle somvar Raju 80 ka saman le gaya")).toBe("monday");
+    expect(pastWeekday("पिछले शुक्रवार को 50")).toBe("friday");
+    expect(pastWeekday("pichle hafte 80")).toBeUndefined();
     expect(fix("Raju ko 50 diye", e(50, "credit"))).toEqual(["50 credit"]);
   });
   it("settles the whole balance", () => {
@@ -79,6 +88,39 @@ describe("what the counter really says", () => {
     const e = (nameKey: string) => ({ kind: "add" as const, entries: [{ name: nameKey, nameKey, amount: 60, direction: "credit" as const, dayOffset: 0 }] });
     for (const k of ["udhar wale bhaiya", "lakshmi"]) expect(onlySaidNames(book, e(k), "udhar wale bhaiya ko 60 likh do").entries![0].nameKey).toBe("");
     expect(onlySaidNames(book, e("lakshmi reddy"), "लक्ष्मी को 60").entries![0].nameKey).toBe("lakshmi reddy");
+  });
+  // His own words on 28 Dec 2026, right after "ojasv ka 400 udhar": answered "say that again" three times.
+  it("halves the entry just written when he says it was shared", () => {
+    for (const t of ["usme se wait adha to mera hi hai", "50-50 spolit hai haamra", "split tha us txn me", "आधा मेरा है"]) expect(isHalf(t)).toBe(true);
+    for (const t of ["Rahul ke saath dinner 1200, aadha mera", "Mohan ka 400"]) expect(isHalf(t)).toBe(false);
+    const wrote = add(start, "Mohan", 400);
+    const r = applyIntent(wrote.state, { kind: "halve" }, ctx);
+    expect(balance(r.state.entries, "mohan verma")).toBe(300);
+    expect(applyIntent(start, { kind: "halve" }, ctx).ops).toEqual([]);
+  });
+  it("tells the shop's own total", () => {
+    expect(applyIntent(start, { kind: "query_shop" }, ctx).reply).toEqual({ key: "shop", due: 400 });
+  });
+  it("changes what is being asked about, never an older entry", () => {
+    const asked = add({ ...start, lastIds: ["Mohan Verma"] }, "", 350).state;
+    const r = applyIntent(asked, { kind: "correct", fix: { amount: 100 } }, ctx);
+    expect(r.ops).toEqual([]);
+    expect(r.state.pending?.intent.entries![0].amount).toBe(100);
+  });
+  it("fills a name that was plainly said and the model left out", () => {
+    const none = { kind: "add" as const, entries: [{ name: "", nameKey: "", amount: 350, direction: "payment" as const, dayOffset: 0 }] };
+    expect(onlySaidNames(book, none, "Sita ne saadhe teen sau diye").entries![0].nameKey).toBe("sita");
+    expect(onlySaidNames(book, none, "Ramesh Gupta ko 500").entries![0].nameKey).toBe("");
+  });
+  it("knows a shop matter said on the my-money page", () => {
+    for (const t of ["Mohan ka 60 udhaar likho", "मोहन ने 100 दिए", "who should I collect from today", "aaj kis se paise lene hain"]) expect(aboutShop(book, t, ["Rahul"])).toBe(true);
+    for (const t of ["chai 20 auto 50", "Rahul ne 600 wapas diye", "Rahul ko udhaar diya", "petrol 500"]) expect(aboutShop(book, t, ["Rahul"])).toBe(false);
+  });
+  it("takes an app command with or without its wrapper, and nothing off the list", () => {
+    expect(toIntent({ do: "go", to: "reports" })).toEqual({ kind: "app", app: { do: "go", to: "reports" } });
+    expect(toKharchaIntent({ kind: "app", app: { do: "open", to: "settings" } })).toEqual({ kind: "app", app: { do: "go", to: "settings" } });
+    expect(toIntent({ kind: "app", app: { do: "set", what: "dark", on: false } }).app).toEqual({ do: "set", what: "dark", on: false });
+    for (const bad of [{ do: "go", to: "https://evil.example" }, { do: "delete" }, { kind: "app" }]) expect(toIntent(bad)).toEqual({ kind: "other" });
   });
   it("does not merge two customers by renaming", () => {
     expect(applyIntent(start, { kind: "rename", nameKey: "mohan", to: "Sita Devi" }, ctx).ops).toEqual([]);
