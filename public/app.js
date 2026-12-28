@@ -357,6 +357,7 @@ function onMessage(ev) {
       if (ctx && sessionStorage.getItem(greetedKey()) !== "1") send({ t: "greet" });
       if (pendingText) {
         send({ t: "text", text: pendingText });
+        inFlight = true;
         pendingText = "";
       }
       break;
@@ -553,7 +554,13 @@ function sendText(given) {
   const text = (given || $("textIn").value).trim().slice(0, TEXT_MAX);
   if (!text) return;
   if (!ready || !ws || ws.readyState !== WebSocket.OPEN) {
-    toast(t("wait1"));
+    if (pendingText) return toast(t("wait1"));
+    // Not connected yet: show the words now and send them the moment the server is ready.
+    $("textIn").value = "";
+    initCtx();
+    newTurn(true, text);
+    pendingText = text;
+    setStatus(t("connecting"));
     return;
   }
   $("textIn").value = "";
@@ -767,7 +774,7 @@ $("tabMine").onclick = () => setBook("mine");
 function paintAll() {
   paintText();
   buildPicker();
-  if (matchMedia("(pointer: fine)").matches) $("hint").textContent = t("hintKey");
+  if (matchMedia("(pointer: fine) and (min-width: 1000px)").matches) $("hint").textContent = t("hintKey");
   $("shopName").textContent = shop().name || "Voice Khata";
   $("sample").hidden = !isDemo;
   $("demoNote").hidden = !isDemo;

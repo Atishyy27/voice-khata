@@ -208,7 +208,7 @@ export function createViews({ shop, say, onRemind, onClose, onAsked, onOpen, toa
       button("pill back", t("back"), () => (history_ok() ? window.history.back() : show(null))),
       box("div", "hero person", box("div", "firstline", face(c.name), name),
         box("p", "", el("span", "big", money(c.balance)), el("span", "unit", t(c.balance > 0 ? "collectT" : c.balance < 0 ? "extra" : "paidUp"))),
-        facts.length ? el("p", "sub", facts.join(", ")) : null, c.promise?.said ? el("q", "", c.promise.said) : null));
+        facts.length ? el("p", "sub", facts.join(". ")) : null, c.promise?.said ? el("q", "", c.promise.said) : null));
     if (c.balance > 0) page.append(remindBox(c, m, d.today));
     page.append(tries(t("triesOne")), box("div", "sechead", el("h2", "", t("khata")),
       box("div", "ask", button("pill", t("copy"), () => navigator.clipboard.writeText(url).then(() => toast(t("copied")), () => toast(t("err")))), see)), history(c, d.today));

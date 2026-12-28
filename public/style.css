@@ -13,7 +13,7 @@
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html { -webkit-text-size-adjust: 100%; scrollbar-width: thin; scrollbar-color: #c9cede transparent; }
-body { margin: 0; min-height: 100dvh; background: var(--page) linear-gradient(180deg, var(--sky) 0, var(--sky-soft) 220px, var(--page) 520px) no-repeat; color: var(--ink); font: 400 1.0625rem/1.5 "Anek Devanagari", "Nirmala UI", "Noto Sans", system-ui, sans-serif; }
+body { margin: 0; min-height: 100dvh; background: var(--page) linear-gradient(180deg, var(--sky) 0, var(--sky) 124px, var(--page) 560px) no-repeat; color: var(--ink); font: 400 1.0625rem/1.5 "Anek Devanagari", "Nirmala UI", "Noto Sans", system-ui, sans-serif; }
 h1, h2, h3, p, ul, figure, blockquote { margin: 0; padding: 0; }
 ul { list-style: none; }
 h1, h2, h3 { line-height: 1.2; text-wrap: balance; }
@@ -33,9 +33,13 @@ q { quotes: "“" "”"; color: var(--muted); overflow-wrap: anywhere; }
 
 /* Buttons: one dark pill for the main act, white pills for the rest */
 .main, .pill, .chip, .acts button, .acts a { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 8px 18px; border: 1px solid var(--line); border-radius: 999px; background: var(--sheet); color: var(--ink); font-weight: 500; text-decoration: none; transition: transform 140ms var(--ease), background-color 140ms ease; }
-.main { min-height: 48px; padding: 8px 26px; border: 0; background: linear-gradient(180deg, var(--dark-a), var(--dark-b)); color: #fff; }
+/* Anek sits high in its line box; this centres it to the eye. */
+.main, .pill, .chip, .tabs button, .lgrid button, .acts button, .acts a { padding-top: 11px; }
+.pill.icon { padding: 0; }
+.face { padding-top: 3px; }
+.main { min-height: 48px; padding: 11px 26px 8px; border: 0; background: linear-gradient(180deg, var(--dark-a), var(--dark-b)); color: #fff; }
 .pill.icon { width: 44px; padding: 0; }
-.chip { flex: none; padding: 6px 16px; border-color: transparent; background: var(--sheet); font-weight: 400; }
+.chip { flex: none; padding: 9px 16px 6px; border-color: transparent; background: var(--sheet); font-weight: 400; }
 .main:active, .pill:active, .chip:active, #talk:active { transform: scale(0.97); }
 .danger { color: var(--rec) !important; }
 input, select { min-width: 0; min-height: 48px; padding: 8px 18px; border: 1px solid #8c8c8c; border-radius: 999px; background: var(--sheet); font-size: 1rem; }
@@ -48,10 +52,10 @@ input[aria-invalid="true"] { border-color: var(--rec); }
 .brand { min-width: 0; line-height: 1.25; }
 .brand strong { display: block; overflow: hidden; font-size: 1.125rem; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .brand span { color: var(--muted); font-size: 0.875rem; }
-.tools { display: flex; gap: 8px; }
+.tools { grid-column: 2; grid-row: 1; display: flex; gap: 8px; }
 .tools .pill { border-color: transparent; }
-.tabs { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; padding: 4px; border-radius: 999px; background: rgb(255 255 255 / 0.6); }
-.tabs button { min-height: 44px; padding: 0 20px; border: 0; border-radius: 999px; background: transparent; color: var(--muted); font-weight: 500; white-space: nowrap; }
+.tabs { grid-column: 1 / -1; grid-row: 2; display: grid; grid-template-columns: 1fr 1fr; padding: 4px; border-radius: 999px; background: rgb(255 255 255 / 0.6); }
+.tabs button { min-height: 44px; padding: 4px 20px 0; border: 0; border-radius: 999px; background: transparent; color: var(--muted); font-weight: 500; white-space: nowrap; }
 .tabs [aria-selected="true"] { background: var(--sheet); color: var(--ink); }
 
 /* Pages */
@@ -165,7 +169,7 @@ dialog h3 { margin: 20px 0 10px; font-size: 0.9375rem; font-weight: 400; color: 
 #langs + h2 { margin-top: 28px; }
 dialog form[method="dialog"] { margin-top: 16px; text-align: center; }
 .lgrid { display: flex; flex-wrap: wrap; gap: 8px; }
-.lgrid button { min-height: 44px; padding: 6px 18px; border: 1px solid var(--line); border-radius: 999px; background: var(--sheet); }
+.lgrid button { min-height: 44px; padding: 9px 18px 6px; border: 1px solid var(--line); border-radius: 999px; background: var(--sheet); }
 .lgrid button[aria-pressed="true"] { border-color: var(--indigo); background: var(--indigo); color: #fff; }
 #shopForm { display: grid; gap: 8px; margin-bottom: 24px; }
 #shopForm label { font-weight: 500; }
@@ -175,6 +179,7 @@ dialog form[method="dialog"] { margin-top: 16px; text-align: center; }
 #where { margin-top: 16px; }
 .quiet { min-height: 44px; padding: 8px 20px; border: 0; background: transparent; color: var(--indigo); font-weight: 500; }
 
+@media (max-width: 480px) { .first .face { display: none; } .first h2 { font-size: 1.1875rem; } }
 @media (max-width: 360px) { .big { font-size: 2.75rem; } .key { gap: 4px 16px; font-size: 0.875rem; } .wrap { padding-inline: 16px; } }
 @media (min-width: 700px) { .top { grid-template-columns: 1fr auto 1fr; } .tabs { grid-column: 2; grid-row: 1; } .tools { grid-column: 3; justify-content: flex-end; } .tries.inline { flex-wrap: wrap; } }
 @media (min-width: 1000px) {
@@ -212,8 +217,9 @@ dialog form[method="dialog"] { margin-top: 16px; text-align: center; }
 .mark { font-size: 1.1875rem; font-weight: 600; }
 .land footer a { display: inline-flex; align-items: center; min-height: 44px; color: var(--indigo); }
 .land main { max-width: 1160px; margin: 0 auto; padding: 0 20px; }
+.land .hero > div:first-child { display: grid; justify-items: center; gap: 20px; }
 .land .hero { justify-items: center; gap: 20px; padding: 48px 0 72px; text-align: center; }
-.land .hero h1 { max-width: 12ch; font-size: clamp(2.875rem, 9vw, 5rem); line-height: 1.05; }
+.land .hero h1 { font-size: clamp(2.375rem, 11vw, 5rem); line-height: 1.05; }
 .lede { max-width: 36rem; color: var(--muted); font-size: 1.1875rem; }
 .live { width: min(560px, 100%); margin-top: 28px; padding: 28px 24px; border-radius: 28px; background: var(--sheet); text-align: left; box-shadow: 0 1px 2px rgb(33 33 145 / 0.06), 0 24px 64px rgb(33 33 145 / 0.12); }
 .live .q { margin-bottom: 12px; font: 400 1.75rem/1.25 var(--serif); }
