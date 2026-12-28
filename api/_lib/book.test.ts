@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
-import { collect, customersOf, flow, packStatement, promiseDate, readStatement, running, statementOf, toCsv, totals, unpaid, type MetaMap } from "../../public/book.mjs";
+import { cameBack, collect, customersOf, flow, packStatement, promiseDate, readStatement, running, statementOf, toCsv, totals, unpaid, type MetaMap } from "../../public/book.mjs";
 import { demoShop } from "../../public/demo.mjs";
 import type { Entry } from "./types";
 
@@ -66,6 +66,14 @@ describe("the demo shop", () => {
     const r = collect(entries, byKey, today);
     expect(r.ask.length + r.wait.length + r.rest.length).toBe(owing.length);
     expect(r.ask[0].name).toBe("Anil Yadav");
+  });
+});
+
+describe("money that came back", () => {
+  it("counts a payment once, only within a week after asking", () => {
+    const list = [e("A", 500, "2026-12-01"), e("A", 100, "2026-12-08", "payment"), e("A", 50, "2026-12-20", "payment"), e("B", 70, "2026-12-08", "payment")];
+    expect(cameBack(list, { a: { asks: ["2026-12-05", "2026-12-07"] } }, "2026-12-01")).toEqual([{ key: "a", name: "A", amount: 100, asked: "2026-12-07", paid: "2026-12-08" }]);
+    expect(cameBack(list, { a: { asks: ["2026-12-09"] } }, "2026-12-01")).toEqual([]);
   });
 });
 

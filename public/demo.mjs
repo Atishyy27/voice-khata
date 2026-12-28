@@ -62,6 +62,7 @@ export function demoShop(today) {
   const promise = (key, made, due, said) => { meta[key].promise = { on: day(today, made), date: day(today, due), said }; };
   promise("anil yadav", 9, 1, "अनिल ने कहा अगले हफ्ते दे दूँगा");
   promise("sita devi", 2, -3, "सीता ने कहा पाँच दिन में दे दूँगी");
+  for (const [key, ...asks] of [["harpreet singh", 6], ["kavita nair", 10], ["suresh patil", 18], ["farida khan", 11]]) meta[key].asks = asks.map((a) => day(today, a));
   meta["jignesh patel"].asked = day(today, 1);
   return { entries, meta: Object.values(meta) };
 }

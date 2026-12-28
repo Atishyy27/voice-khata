@@ -147,7 +147,8 @@ export function bars(days, span, onSpan) {
   });
   rest();
   const head = pickOne(t("flowT"), [[7, t("d7")], [30, t("d30")]], span, onSpan);
-  const w = tile("w-bars", t("flowT"), chart, say);
+  const axis = box("p", "small ends", el("span", "", niceDate(days[0].date)), el("span", "", niceDate(days[Math.floor(days.length / 2)].date)), el("span", "", niceDate(days.at(-1).date)));
+  const w = tile("w-bars", t("flowT"), chart, axis, say);
   w.firstChild.append(head);
   return w;
 }
@@ -167,6 +168,27 @@ export function promises(people, today, onOpen) {
   return tile("w-days", t("promT"), strip, el("p", "small", any ? t("promHint") : t("promNone")));
 }
 
+// ---- Did asking work? ----
+export function back(list, onOpen) {
+  const w = tile("w-back", t("backT"));
+  if (!list.length) { w.append(el("p", "sub", t("backNone"))); return w; }
+  w.append(box("p", "sum", roll(el("strong", "in"), "back", list.reduce((s, r) => s + r.amount, 0)), el("span", "", t("backSub"))));
+  w.append(box("ul", "rows", ...list.slice(0, 3).map((r) => {
+    const b = button("row", undefined, () => onOpen(r.key));
+    b.append(face(r.name), box("span", "who", el("span", "name", r.name), el("span", "why", t("backRow", { a: niceDate(r.asked), p: niceDate(r.paid) }))), rupees(r.amount, "amt in"));
+    return box("li", "", b);
+  })));
+  return w;
+}
+
+export function scanTile(onScan) {
+  const page = el("div", "paper3");
+  page.setAttribute("aria-hidden", "true");
+  for (let i = 0; i < 5; i++) page.append(el("i"));
+  page.append(el("b", "beam"));
+  return tile("w-scan", t("scanT"), box("div", "line", page, el("p", "sub", t("scanSub"))), box("div", "acts2 left", button("main", t("scanGo"), () => onScan(false)), button("pill", t("scanTry"), () => onScan(true))));
+}
+
 // ---- Today ----
 export function today(sums, onClose) {
   const w = tile("w-today", t("today1"),
@@ -176,19 +198,21 @@ export function today(sums, onClose) {
 }
 
 // ---- One customer's balance over time ----
-export function line(points) {
-  if (points.length < 2) return null;
+export function line(raw, today) {
+  if (raw.length < 2) return null;
+  const points = raw.at(-1).date < today ? [...raw, { date: today, balance: raw.at(-1).balance }] : raw;
+  const t0 = Date.parse(points[0].date), span = Math.max(1, Date.parse(points.at(-1).date) - t0);
   const W = 320, H = 96, max = Math.max(1, ...points.map((p) => p.balance)), min = Math.min(0, ...points.map((p) => p.balance));
-  const xy = points.map((p, i) => [(i / (points.length - 1)) * W, H - 6 - ((p.balance - min) / (max - min || 1)) * (H - 16)]);
+  const xy = points.map((p) => [((Date.parse(p.date) - t0) / span) * W, H - 6 - ((p.balance - min) / (max - min || 1)) * (H - 16)]);
   let d = `M${xy[0]}`;
-  xy.slice(1).forEach(([x, y], i) => { d += `H${x}V${y}`; void i; });
+  xy.slice(1).forEach(([x, y]) => { d += `H${x}V${y}`; });
   const s = svg("svg", { viewBox: `0 0 ${W} ${H}`, class: "line", preserveAspectRatio: "none", role: "img", "aria-label": t("lineT") });
   s.append(svg("path", { d: `${d}V${H}H0Z`, class: "area" }), svg("path", { d, class: "stroke", pathLength: 1 }));
-  return tile("w-line", t("lineT"), s, box("p", "small ends", el("span", "", niceDate(points[0].date)), el("span", "", niceDate(points.at(-1).date))));
+  return tile("w-line", t("lineT"), s, box("p", "small ends", el("span", "m", `${niceDate(points[0].date)}, ${money(points[0].balance)}`), el("span", "m", `${niceDate(points.at(-1).date)}, ${money(points.at(-1).balance)}`)));
 }
 
 // ---- My money: budget dial, month heat map, where it went ----
-export function budget(spent, limit, onLimit) {
+export function budget(spent, limit, chosen, onLimit) {
   const pct = limit ? spent / limit : 0, C = Math.PI * 80;
   const s = svg("svg", { viewBox: "0 0 200 112", class: "dial" });
   s.append(svg("path", { d: "M20 100a80 80 0 0 1 160 0", class: "dialbase" }), svg("path", { d: "M20 100a80 80 0 0 1 160 0", class: "dialfill" + (pct > 1 ? " over" : ""), "stroke-dasharray": `${Math.min(1, pct) * C} ${C}` }));
@@ -201,7 +225,7 @@ export function budget(spent, limit, onLimit) {
   r.oninput = say;
   r.onchange = () => onLimit(Number(r.value));
   say();
-  return tile("w-dial", t("limitT"), box("div", "dialbox", s, box("div", "dialmid", roll(el("strong"), "spent", spent))), r, note);
+  return tile("w-dial", t(chosen ? "limitT" : "limitSug"), box("div", "dialbox", s, box("div", "dialmid", roll(el("strong"), "spent", spent))), r, note);
 }
 
 export function heat(rows, spentOf, day) {

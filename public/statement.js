@@ -18,16 +18,16 @@ if (!s) {
   else if (s.upi && s.balance > 0) {
     const pay = el("a", "main", `UPI से ${money(s.balance)} दें`);
     pay.href = "upi://pay?" + new URLSearchParams({ pa: s.upi, pn: shop, am: String(s.balance), cu: "INR", tn: "Khata " + s.name }).toString().replace(/\+/g, "%20");
-    root.append(pay, el("p", "small", `Pays ${s.upi} from your UPI app. Check the name before you pay.`));
+    root.append(pay, el("p", "small", `${s.upi}. इस नंबर की जाँच हमने नहीं की है। पैसे देने से पहले दुकान से मिला लें। We have not checked this UPI ID. Confirm it with the shop before you pay.`));
   }
   const table = el("table", "khata");
   const head = el("tr");
   for (const h of ["तारीख", "उधार", "जमा"]) { const th = el("th", "", h); th.scope = "col"; head.append(th); }
   const thead = el("thead"); thead.append(head);
   const body = el("tbody");
-  const add = (label, n) => { const tr = el("tr"); tr.append(el("td", "", label), el("td", "num", n > 0 ? money(n) : ""), el("td", "num", n < 0 ? money(n) : "")); body.append(tr); };
+  const add = (label, n, said) => { const tr = el("tr"), first = el("td"); first.append(el("span", "day", label)); if (said) first.append(el("q", "", said)); tr.append(first, el("td", "num", n > 0 ? money(n) : ""), el("td", "num", n < 0 ? money(n) : "")); body.append(tr); };
   if (s.before) add("पहले का बाकी", s.before);
-  for (const [d, n] of s.rows) add(day(d), n);
+  for (const [d, n, said] of s.rows) add(day(d), n, said);
   table.append(thead, body);
   root.append(table, el("p", "small", `कुछ गलत लगे तो ${shop} से पूछें। Something wrong? Ask the shop.`), el("p", "small", "This statement is inside the link itself. It is not stored on any server."));
   document.title = `${shop}: ${s.name}`;

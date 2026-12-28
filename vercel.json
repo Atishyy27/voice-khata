@@ -6,6 +6,9 @@
   "functions": {
     "api/ws.ts": {
       "maxDuration": 300
+    },
+    "api/scan.ts": {
+      "maxDuration": 60
     }
   },
   "headers": [

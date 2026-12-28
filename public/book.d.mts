@@ -1,5 +1,5 @@
 import type { Entry } from "../api/_lib/types";
-export interface Meta { asked?: string; promise?: { date: string; on: string; said?: string } }
+export interface Meta { asked?: string; asks?: string[]; promise?: { date: string; on: string; said?: string } }
 export type MetaMap = Record<string, Meta>;
 export interface Owing {
   key: string; name: string; balance: number; list: Entry[]; last: string; age: number; weight: number;
@@ -7,7 +7,7 @@ export interface Owing {
 }
 export type Ranked = Owing & { why: "asked" | "promised" | "promise_due" | "old" | "early"; days: number };
 export interface Totals { due: number; owing: number; given: number; got: number; givenCount: number; gotCount: number; monthGot: number; bands: number[] }
-export interface Statement { v: 1; shop: string; upi: string; demo: number; name: string; on: string; before: number; rows: [string, number][] }
+export interface Statement { v: 1; shop: string; upi: string; demo: number; name: string; on: string; before: number; rows: [string, number, string?][] }
 export const ASK_AFTER_DAYS: number;
 export const ASK_AGAIN_DAYS: number;
 export const AGE_BANDS: number[];
@@ -26,4 +26,5 @@ export function readStatement(text: string): (Statement & { balance: number }) |
 export function toCsv(entries: Entry[]): string;
 export function readBackup(text: string): { entries: Entry[]; meta: (Meta & { nameKey: string })[] } | null;
 export function flow(entries: Entry[], today: string, days: number): { date: string; given: number; got: number }[];
+export function cameBack(entries: Entry[], meta: MetaMap, from: string): { key: string; name: string; amount: number; asked: string; paid: string }[];
 export function running(list: Entry[]): { date: string; balance: number }[];

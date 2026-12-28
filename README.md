@@ -27,7 +27,8 @@ India Runs on Voice. The ledger rules and the hold-to-talk turn come from that v
 | A statement link for the customer, with UPI payment for a real shop | `public/s.html` |
 | "इसके खाते में आटा जोड़ दो": the customer open on the page is who you mean | `forOpen` in `api/_lib/session.ts` |
 | **My money**: household spending on the rules of Paisa, my own money tracker | `public/paisa.mjs` |
-| Several API keys taking turns, a refused one rests for a minute | `api/_lib/keys.ts` |
+| A photo of the old paper khata, read by **Sarvam Document AI**, checked row by row before anything is added | `api/scan.ts` |
+| Money that came back within a week of asking | `cameBack` in `public/book.mjs` |
 | New screens for phone and laptop, demo shop, spreadsheet, backup and restore | `public/` |
 | A payment reminder spoken in the customer's language, 11 languages | `api/_lib/reminder.ts` |
 | A guard so silence can never become an entry | `SILENCE_RMS` in `api/_lib/sarvam.ts` |

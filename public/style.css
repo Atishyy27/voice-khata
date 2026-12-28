@@ -242,3 +242,19 @@ dialog h2 { margin-bottom: 14px; font-size: 1.25rem; font-weight: 600; } dialog 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 1ms !important; animation-delay: 0s !important; transition-duration: 1ms !important; scroll-behavior: auto !important; } .book { transform: none; } }
 
 .choices { display: flex; flex-wrap: wrap; gap: 8px; } .choices .pill { min-height: 48px; background: var(--tint); border-color: transparent; }
+
+/* The opening line: what is owed, and what to say */
+.w-say { gap: 6px; background: none; box-shadow: none; padding: 4px clamp(4px, 1vw, 12px) 0; } .w-say:hover { transform: none !important; box-shadow: none !important; } .w-say .tries.inline { margin-inline: calc(-1 * clamp(16px, 3vw, 44px)); padding-inline: clamp(16px, 3vw, 44px); } .w-say .sum span { color: var(--muted); }
+.w-back .sum strong { font-size: 2.25rem; } .w-back .sum span { color: var(--muted); font-size: 0.8125rem; }
+/* Paper khata by photo */
+.paper3 { position: relative; flex: none; display: grid; align-content: center; gap: 7px; width: 84px; height: 104px; padding: 0 12px; overflow: hidden; border-radius: 6px 12px 12px 6px; background: linear-gradient(90deg, #b3252a 0 6px, #fffdf6 6px); box-shadow: 0 10px 20px -8px rgb(80 10 12 / 0.4); transform: rotate(-5deg); } .paper3 i { height: 5px; margin-left: 4px; border-radius: 9px; background: #b9c4e6; } .paper3 i:nth-child(even) { width: 62%; background: #f3b699; }
+.beam { position: absolute; left: 0; right: 0; top: 0; height: 26%; background: linear-gradient(180deg, transparent, rgb(66 80 213 / 0.38)); border-bottom: 2px solid #4250d5; animation: beam 2.4s var(--ease) infinite alternate; } @keyframes beam { from { transform: translateY(-60%); } to { transform: translateY(320%); } }
+.scanpic { position: relative; overflow: hidden; margin-bottom: 12px; border-radius: 18px; } .scanpic canvas { display: block; width: 100%; max-height: 300px; object-fit: contain; background: #1b1d33; } .scanning { height: 200px; border-radius: 18px; background: var(--soft); }
+.scanrows { display: grid; gap: 10px; margin: 12px 0; } .scanrows li { display: grid; grid-template-columns: 28px minmax(0, 1fr) 84px 84px; align-items: center; gap: 6px; } .scanrows li.off { opacity: 0.45; } .scanrows input[type="checkbox"] { width: 24px; height: 24px; min-height: 0; padding: 0; accent-color: #4250d5; } .scanrows input:not([type="checkbox"]) { min-height: 44px; padding: 6px 12px; border-radius: 14px; } .scanrows p { grid-column: 2 / -1; padding-left: 12px; } .scanrows p:empty { display: none; }
+.side { min-height: 44px; padding: 0 6px; border: 1.5px solid var(--b2); border-radius: 14px; background: transparent; font-size: 0.875rem; font-weight: 600; } .side.in { border-color: var(--in); } .side.ask { border-style: dashed; }
+.main:disabled { opacity: 0.5; }
+.khata q { font-size: 0.875rem; }
+.p-dark { --b0: #5a3a2a; --b1: #a85a30; --b2: #ee7944; --b3: #ff5a45; }
+@media (min-width: 700px) { #home > .w-back, #home > .w-scan { grid-column: span 3; } }
+@media (min-width: 1000px) { .sayhint { display: none; } }
+@media (max-width: 420px) { .scanrows li { grid-template-columns: 26px minmax(0, 1fr) 70px 70px; } }

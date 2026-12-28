@@ -1,4 +1,4 @@
-import { AGE_BANDS, collect, customersOf, daysBetween, flow, packStatement, running, statementOf, totals } from "./book.mjs";
+import { addDays, AGE_BANDS, cameBack, collect, customersOf, daysBetween, flow, packStatement, running, statementOf, totals } from "./book.mjs";
 import { monthName, niceDate, t } from "./i18n.js";
 import { box, button, calm, el, face, icon, money, pickOne, roll, rupees, tile, toggles, WIDE } from "./kit.js";
 import { consumed, friends, isBack, monthOf } from "./paisa.mjs";
@@ -13,10 +13,10 @@ const REMIND_LANGS = [
 const LIMIT_KEY = "vk-limit";
 const FIRST = 8;
 
-export function createViews({ shop, say, onRemind, onClose, onAsked, onOpen, toast }) {
+export function createViews({ onScan, shop, say, onRemind, onClose, onAsked, onOpen, toast }) {
   let open = null; // nameKey of the customer on screen
   let query = "", group = "ask", band = null, span = 7, all = false;
-  let reminder = null; // { key, text } last reminder heard
+  let reminder = null; // { key, text, file } last reminder heard
   let scrollBack = 0;
   let data = null;
 
@@ -84,9 +84,11 @@ export function createViews({ shop, say, onRemind, onClose, onAsked, onOpen, toa
     } else {
       const ask = d.ranked.ask;
       page.replaceChildren(...[
+        box("section", "tile w-say", box("p", "sum", roll(el("strong"), "due", d.sums.due), el("span", "", `${t("collectT")}, ${t("from", { n: d.sums.owing })}`)), el("p", "sub sayhint", t("sayT")), tries(t("tries"))),
+        ask.length ? W.deck(ask, reason, async (c) => { await show(c.key); onRemind(c, d.meta[c.key]?.lang || "hi-IN"); }) : null,
         d.sums.due ? W.ring(d.sums.bands, d.sums.due, band, (i) => { band = i; all = false; paintHome(data); }) : null,
-        ask.length ? W.deck(ask, reason, (c) => show(c.key)) : null,
-        tries(t("tries")), toggles(), W.today(d.sums, onClose), W.book(d.entries),
+        W.back(cameBack(d.entries, d.meta, addDays(d.today, -30)), show), W.scanTile(onScan),
+        W.today(d.sums, onClose), W.book(d.entries), toggles(),
         W.bars(flow(d.entries, d.today, span), span, (n) => { span = n; paintHome(data); }),
         ask.length ? W.slider(ask, d.sums.due) : null,
         W.promises(d.people.filter((c) => c.balance > 0), d.today, show), people(d),
@@ -122,12 +124,21 @@ export function createViews({ shop, say, onRemind, onClose, onAsked, onOpen, toa
     phone.onchange = () => patchMeta(c.key, { phone: phone.value.trim() });
     send.target = "_blank";
     send.rel = "noopener";
-    send.onclick = () => { patchMeta(c.key, { asked: todayIST() }).then(refresh); onAsked(c.key); };
+    const asked = () => { patchMeta(c.key, { asked: todayIST(), asks: [...new Set([...(m.asks || []), todayIST()])].slice(-20) }).then(refresh); onAsked(c.key); };
+    send.onclick = asked;
+    let voice = null;
+    if (reminder.file && navigator.canShare?.({ files: [reminder.file] })) voice = button("pill", t("shareVoice"), () => navigator.share({ files: [reminder.file] }).then(asked, () => {}));
+    else if (reminder.file) {
+      voice = el("a", "pill", t("saveVoice"));
+      voice.href = reminder.url ||= URL.createObjectURL(reminder.file);
+      voice.download = "reminder.wav";
+    }
+    voice?.prepend(icon("sound"));
     const words = el("blockquote", "", reminder.text);
     words.lang = pick.value;
     const hint = el("p", "small", `${t("phoneHint")} ${t("withLink")}`);
     hint.id = "rHint";
-    return tile("remind ready", t("remindTitle"), words, box("div", "ask", phone, send), hint);
+    return tile("remind ready", t("remindTitle"), words, box("div", "ask", phone, send, voice), hint);
   }
 
   const dayLabel = (date, today) => (date === today ? t("today1") : niceDate(date));
@@ -162,7 +173,7 @@ export function createViews({ shop, say, onRemind, onClose, onAsked, onOpen, toa
       back,
       tile("w-hero", "", box("div", "line", face(c.name), name), box("p", "sum", roll(el("strong"), "p:" + c.key, Math.abs(c.balance)), el("span", "", t(c.balance > 0 ? "collectT" : c.balance < 0 ? "extra" : "paidUp"))),
         facts.length ? el("p", "sub", facts.join(". ")) : null, c.promise?.said ? el("q", "", c.promise.said) : null),
-      c.balance > 0 ? remindTile(c, d.meta[c.key] || {}, d.today) : null, W.line(running(c.list)), tries(t("triesOne")),
+      c.balance > 0 ? remindTile(c, d.meta[c.key] || {}, d.today) : null, W.line(running(c.list), d.today), tries(t("triesOne")),
       tile("w-log", t("khata"), box("div", "acts2 left", copy, see), history),
     ].filter(Boolean));
   }
@@ -179,7 +190,7 @@ export function createViews({ shop, say, onRemind, onClose, onAsked, onOpen, toa
     if (m.byMonthEnd !== null && m.daysLeft > 0) facts.push(t("pace", { amt: money(m.byMonthEnd) }));
     if (m.left > m.spent) facts.push(t("leftHand", { left: money(m.left) }));
     page.replaceChildren(...[
-      W.budget(m.spent, limit, (v) => { localStorage.setItem(LIMIT_KEY, v); refresh(); }),
+      W.budget(m.spent, limit, Boolean(localStorage.getItem(LIMIT_KEY)), (v) => { localStorage.setItem(LIMIT_KEY, v); refresh(); }),
       W.heat(m.rows, consumed, d.today), tries(t("triesMine")),
       tile("w-facts", t("spentT", { month: monthName(d.today) }), ...facts.map((f) => el("p", "m", f))),
       owed.length ? tile("w-friends", t("friendsT"), box("ul", "rows", ...owed.map((f) => box("li", "entry", face(f.name), box("span", "who", el("span", "name", f.name), el("span", "why", t(f.owes > 0 ? "owesYou" : "youOwe"))), rupees(f.owes, "amt"))))) : null,
@@ -219,8 +230,8 @@ export function createViews({ shop, say, onRemind, onClose, onAsked, onOpen, toa
     refresh, show, open: () => open,
     // On a laptop the customer just spoken about opens beside the conversation; on a phone the page stays put.
     spokeOf: (key) => (WIDE.matches && key && key !== open ? show(key) : refresh()),
-    heardReminder: async (key, text) => {
-      reminder = { key, text };
+    heardReminder: async (key, text, file) => {
+      reminder = { key, text, file };
       await refresh();
       $("person").querySelector(".remind")?.scrollIntoView({ block: "center", behavior: calm.matches ? "auto" : "smooth" });
     },

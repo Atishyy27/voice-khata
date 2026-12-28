@@ -95,8 +95,8 @@ export function forOpen(intent: Intent, open?: { name: string; nameKey: string }
   return intent;
 }
 
-const JAMA = /(^|\s)(jama|chuka\S*|lauta\S*|wapas|vapas|जमा|चुका\S*|लौटा\S*|वापस)(?=\s|$)/i;
-const UDHAAR = /(^|\s)(udhaa?r|baa?ki|le gay[aei]|saa?maa?n li\S*|उधार|बाकी|ले गया|ले गई|ले गए|सामान लि\S*)(?=\s|$)/i;
+export const JAMA = /(^|\s)(jama|chuka\S*|lauta\S*|wapas|vapas|जमा|चुका\S*|लौटा\S*|वापस)(?=\s|$)/i;
+export const UDHAAR = /(^|\s)(udhaa?r|baa?ki|le gay[aei]|saa?maa?n li\S*|उधार|बाकी|ले गया|ले गई|ले गए|सामान लि\S*)(?=\s|$)/i;
 
 // Seen on 28 Dec 2026: "Raju ne 50 jama kiye aur 70 ka saman liya", read twice, came back once with jama and udhaar
 // swapped. The words right after each amount decide, when they are plain.

@@ -5,6 +5,7 @@ import { createPlayer } from "./player.js";
 import { allEntries, allMeta, applyOps, patchMeta, replaceAll, resetDemo, todayIST, useShop } from "./store.js";
 import { applyPrefs, buzz, chime, el, money, WIDE } from "./kit.js";
 import { createOrb } from "./orb.js";
+import { openScan } from "./scan.js";
 import { createViews } from "./views.js";
 
 // The demo shop opens with ?shop=demo; anything else is the shopkeeper's own khata.
@@ -87,7 +88,7 @@ let remindKey = null; // whose reminder is being spoken
 const BOOK_KEY = "vk-book";
 let book = localStorage.getItem(BOOK_KEY) === "mine" ? "mine" : "shop";
 const mode = () => (book === "mine" ? "kharcha" : "khata");
-const views = createViews({ say: (line) => sendText(line), onOpen: (nameKey) => { send({ t: "open", nameKey }); if (nameKey) log("view", { to: "customer" }); paintTries(); }, shop, onRemind, onClose, onAsked: (nameKey) => send({ t: "asked", nameKey }), toast });
+const views = createViews({ onScan: (sample) => openScan({ sample, lang, toast, changed: async () => { await views.refresh(); connect(); } }), say: (line) => sendText(line), onOpen: (nameKey) => { send({ t: "open", nameKey }); if (nameKey) log("view", { to: "customer" }); paintTries(); }, shop, onRemind, onClose, onAsked: (nameKey) => send({ t: "asked", nameKey }), toast });
 
 const orb = createOrb($("orb"), () => (talking ? level : player ? player.level() : 0));
 
@@ -346,7 +347,10 @@ function connect() {
 
 function onMessage(ev) {
   if (typeof ev.data !== "string") {
-    if (accepting && player) player.enqueue(ev.data);
+    if (accepting && player) {
+      player.enqueue(ev.data);
+      if (note) note.push(ev.data);
+    }
     return;
   }
   let m;
@@ -416,7 +420,7 @@ function onMessage(ev) {
     case "said":
       sessionStorage.setItem(greetedKey(), "1");
       if (m.firstAudioMs != null) {
-        cur().badge.textContent = ((m.firstAudioMs + TAIL_MS) / 1000).toFixed(2) + " s";
+        cur().badge.textContent = t("answered", { s: ((m.firstAudioMs + TAIL_MS) / 1000).toFixed(1) });
         log("first_audio", { ms: m.firstAudioMs });
       }
       if (player && ctx) {
@@ -427,7 +431,8 @@ function onMessage(ev) {
       break;
     case "reminder":
       document.body.classList.remove("talking"); // the message is now on the customer page, next to Send
-      views.heardReminder(remindKey, m.text);
+      views.heardReminder(remindKey, m.text, voiceNote(note));
+      note = null;
       break;
     case "choices": {
       // Tap instead of saying it again: the people it could be, or a new customer.
@@ -646,7 +651,18 @@ function serverTurn(words, msg) {
   setStatus(t("think"), "think");
   send(msg);
 }
+let note = null; // the reminder's audio, kept so it can be sent to someone who does not read
+// 24 kHz mono samples with a WAV header.
+function voiceNote(parts) {
+  const size = parts ? parts.reduce((n, p) => n + p.byteLength, 0) : 0;
+  if (!size) return null;
+  const h = new DataView(new ArrayBuffer(44)), put = (at, s) => [...s].forEach((c, i) => h.setUint8(at + i, c.charCodeAt(0)));
+  put(0, "RIFF"); h.setUint32(4, 36 + size, true); put(8, "WAVEfmt "); h.setUint32(16, 16, true); h.setUint16(20, 1, true); h.setUint16(22, 1, true);
+  h.setUint32(24, 24000, true); h.setUint32(28, 48000, true); h.setUint16(32, 2, true); h.setUint16(34, 16, true); put(36, "data"); h.setUint32(40, size, true);
+  return new File([h.buffer, ...parts], "reminder.wav", { type: "audio/wav" });
+}
 function onRemind(c, code) {
+  if (ready) note = [];
   remindKey = c.key;
   serverTurn(t("remindTitle") + ": " + c.name, { t: "remind", nameKey: c.key, lang: code });
 }

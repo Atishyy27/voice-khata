@@ -6,6 +6,7 @@ import { WebSocketServer } from "ws";
 import { enter, leave, sameSite, visitor } from "../api/_lib/guard";
 import { Session } from "../api/_lib/session";
 import adminHandler from "../api/admin";
+import scanHandler from "../api/scan";
 
 for (const line of existsSync(".env.local") ? readFileSync(".env.local", "utf8").split(/\r?\n/) : []) {
   const m = line.match(/^([A-Z_]+)=(.*)$/);
@@ -15,6 +16,7 @@ for (const line of existsSync(".env.local") ? readFileSync(".env.local", "utf8")
 const TYPES: Record<string, string> = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8", ".svg": "image/svg+xml", ".css": "text/css" };
 const root = join(process.cwd(), "public");
 const server = http.createServer((req, res) => {
+  if ((req.url ?? "").split("?")[0] === "/api/scan") return void scanHandler(req, res);
   if ((req.url ?? "").split("?")[0] === "/api/admin") return adminHandler(req, res);
   const path = normalize(decodeURIComponent((req.url ?? "/").split("?")[0])).replace(/^([\\/]\.\.)+/, "");
   const file = join(root, path === "/" || path === "\\" ? "index.html" : extname(path) ? path : path + ".html");

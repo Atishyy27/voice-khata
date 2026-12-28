@@ -1,12 +1,13 @@
 // Generated from public/book.mjs by scripts/sync-book.mjs. Do not edit.
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.validUpi = exports.addDays = exports.daysBetween = exports.AGE_BANDS = exports.ASK_AGAIN_DAYS = exports.ASK_AFTER_DAYS = void 0;
+exports.validUpi = exports.CAME_BACK_DAYS = exports.addDays = exports.daysBetween = exports.AGE_BANDS = exports.ASK_AGAIN_DAYS = exports.ASK_AFTER_DAYS = void 0;
 exports.unpaid = unpaid;
 exports.customersOf = customersOf;
 exports.collect = collect;
 exports.totals = totals;
 exports.flow = flow;
+exports.cameBack = cameBack;
 exports.running = running;
 exports.promiseDate = promiseDate;
 exports.lastWeekday = lastWeekday;
@@ -136,6 +137,20 @@ function flow(entries, today, days) {
     }
     return out;
 }
+// Money that came back within a week of asking. Each payment is counted once.
+exports.CAME_BACK_DAYS = 7;
+function cameBack(entries, meta, from) {
+    const out = [];
+    for (const e of entries) {
+        if (e.book === "kharcha" || e.direction !== "payment" || e.date < from)
+            continue;
+        const m = (meta && meta[e.nameKey]) || {};
+        const asks = [...(m.asks || []), ...(m.asked ? [m.asked] : [])].filter((d) => d <= e.date && (0, exports.daysBetween)(d, e.date) <= exports.CAME_BACK_DAYS).sort();
+        if (asks.length)
+            out.push({ key: e.nameKey, name: e.name, amount: e.amount, asked: asks[asks.length - 1], paid: e.date });
+    }
+    return out.sort((a, b) => (a.paid < b.paid ? 1 : -1));
+}
 // The balance after each entry, for a customer's line.
 function running(list) {
     let sum = 0;
@@ -167,10 +182,11 @@ const validUpi = (s) => /^[A-Za-z0-9._-]{2,64}@[A-Za-z][A-Za-z0-9]{1,31}$/.test(
 exports.validUpi = validUpi;
 // A statement travels inside the link itself, after the #, which browsers never send to a server.
 const MAX_ROWS = 25;
+const WITH_WORDS = 8; // the newest rows also carry the words that made them
 function statementOf(c, shop, today) {
-    const rows = [...c.list].sort((a, b) => (a.date + a.at < b.date + b.at ? -1 : 1)).map((e) => [e.date, e.direction === "payment" ? -e.amount : e.amount]);
+    const rows = [...c.list].sort((a, b) => (a.date + a.at < b.date + b.at ? -1 : 1)).map((e) => [e.date, e.direction === "payment" ? -e.amount : e.amount, ...(e.said ? [e.said.slice(0, 60)] : [])]);
     const before = rows.slice(0, -MAX_ROWS).reduce((s, r) => s + r[1], 0);
-    return { v: 1, shop: shop.name || "", upi: (0, exports.validUpi)(shop.upi) ? shop.upi : "", demo: shop.demo ? 1 : 0, name: c.name, on: today, before, rows: rows.slice(-MAX_ROWS) };
+    return { v: 1, shop: shop.name || "", upi: (0, exports.validUpi)(shop.upi) ? shop.upi : "", demo: shop.demo ? 1 : 0, name: c.name, on: today, before, rows: rows.slice(-MAX_ROWS).map((r, i, all) => (i < all.length - WITH_WORDS ? r.slice(0, 2) : r)) };
 }
 function packStatement(s) {
     const bytes = new TextEncoder().encode(JSON.stringify(s));
@@ -183,7 +199,7 @@ function readStatement(text) {
         const day = (d) => /^\d{4}-\d{2}-\d{2}$/.test(d);
         if (s.v !== 1 || typeof s.name !== "string" || typeof s.shop !== "string" || !day(s.on) || !Number.isInteger(s.before))
             return null;
-        if (!Array.isArray(s.rows) || s.rows.length > MAX_ROWS || !s.rows.every((r) => Array.isArray(r) && day(r[0]) && Number.isInteger(r[1])))
+        if (!Array.isArray(s.rows) || s.rows.length > MAX_ROWS || !s.rows.every((r) => Array.isArray(r) && day(r[0]) && Number.isInteger(r[1]) && (r[2] === undefined || (typeof r[2] === "string" && r[2].length <= 80))))
             return null;
         return { ...s, upi: (0, exports.validUpi)(s.upi) ? s.upi : "", balance: s.rows.reduce((sum, r) => sum + r[1], s.before) };
     }

@@ -116,7 +116,7 @@ export interface CallResult {
 }
 
 // One model call through the fallback chain (Groq models, then Gemini). Returns the parsed JSON of the first model that answers.
-export async function callModel(system: string, text: string): Promise<CallResult> {
+export async function callModel(system: string, text: string, room = { tokens: 500, ms: 4000 }): Promise<CallResult> {
   const messages = [
     { role: "system", content: system },
     { role: "user", content: text },
@@ -144,10 +144,10 @@ export async function callModel(system: string, text: string): Promise<CallResul
           model,
           messages,
           temperature: 0,
-          ...(sarvam ? { max_tokens: 500 } : { reasoning_effort: "low", max_completion_tokens: 400 }),
+          ...(sarvam ? { max_tokens: room.tokens } : { reasoning_effort: "low", max_completion_tokens: room.tokens }),
           response_format: { type: "json_object" },
         }),
-        signal: AbortSignal.timeout(4000),
+        signal: AbortSignal.timeout(room.ms),
       });
       let res = await ask(keys[0]);
       for (let i = 1; keyFault(res.status); i++) {
