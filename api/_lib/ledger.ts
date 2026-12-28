@@ -1,4 +1,4 @@
-import { addDays, collect, daysBetween, lastWeekday, unpaid, promiseDate, totals, type MetaMap } from "./book";
+import { addDays, advise, collect, daysBetween, lastWeekday, unpaid, promiseDate, reach, totals, type MetaMap } from "./book";
 import { extractAmount } from "./numbers";
 import type { Customer, Entry, Intent, ParsedEntry, SessionState, TurnResult, Op, Reply } from "./types";
 
@@ -311,8 +311,11 @@ function runCustomer(state: SessionState, intent: Intent, ctx: Ctx, forced?: Cus
   const r = resolve(state.entries, spoken, forced);
   if (r.kind === "many") return ask(state, intent, r.cs);
   const cleared = withState(state, { pending: undefined });
+  const asked = intent.amount ?? 0;
+  if (r.kind === "none" && intent.kind === "query_give") return { ops: [], reply: { key: "advice", name: intent.name || spoken, amount: asked, ...advise([], {}, ctx.today, "", asked) }, state: cleared };
   if (r.kind === "none") return { ops: [], reply: { key: "unknown", name: intent.name || spoken }, state: cleared };
   const { name, nameKey } = r.c;
+  if (intent.kind === "query_give") return { ops: [], reply: { key: "advice", name, amount: asked, ...advise(state.entries, ctx.meta ?? {}, ctx.today, nameKey, asked) }, state: cleared, show: nameKey };
   const due = balance(state.entries, nameKey);
   if (intent.kind === "settle") {
     if (due <= 0) return { ops: [], reply: { key: "total", name, balance: due }, state: cleared };
@@ -353,6 +356,13 @@ function runCollect(state: SessionState, ctx: Ctx): TurnResult {
   const items = collect(state.entries, ctx.meta ?? {}, ctx.today).ask.slice(0, ASK_ALOUD)
     .map((c) => ({ name: c.name, amount: c.balance, days: c.days, promised: c.why === "promise_due" }));
   return { ops: [], reply: { key: "collect", items }, state: withState(state, { pending: undefined }) };
+}
+
+function runNeed(state: SessionState, intent: Intent, ctx: Ctx): TurnResult {
+  if (!intent.amount) return runCollect(state, ctx);
+  const { pick, total, short } = reach(state.entries, ctx.meta ?? {}, ctx.today, intent.amount);
+  const items = pick.map((c) => ({ name: c.name, amount: c.balance }));
+  return { ops: [], reply: { key: "need", amount: intent.amount, total, short, items }, state: withState(state, { pending: undefined }) };
 }
 
 function runClose(state: SessionState, ctx: Ctx): TurnResult {
@@ -471,7 +481,10 @@ export function applyIntent(state: SessionState, intent: Intent, ctx: Ctx): Turn
     case "rename":
     case "set_phone":
     case "remind":
+    case "query_give":
       return runCustomer(state, intent, ctx);
+    case "query_need":
+      return runNeed(state, intent, ctx);
     case "app":
       return { ops: [], reply: { key: intent.app?.do === "help" ? "can" : "done" }, app: intent.app, state: withState(state, {}) };
     case "query_total":
@@ -517,7 +530,7 @@ export function applyIntent(state: SessionState, intent: Intent, ctx: Ctx): Turn
       if (p.kind === "query_total") return runTotal(cleared, p, pick);
       if (p.kind === "correct") return runCorrect(cleared, p, ctx, pick);
       if (p.kind === "promise") return runPromise(cleared, p, ctx, pick);
-      if (["settle", "query_history", "rename", "set_phone", "remind"].includes(p.kind)) return runCustomer(cleared, p, ctx, pick);
+      if (["settle", "query_history", "rename", "set_phone", "remind", "query_give"].includes(p.kind)) return runCustomer(cleared, p, ctx, pick);
       return help(cleared);
     }
     default:

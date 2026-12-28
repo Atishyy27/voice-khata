@@ -92,7 +92,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
           max(props->>'w') FILTER (WHERE ev IN ('client_page_load', 'client_land', 'client_visible')) AS w,
           max(props->>'from') AS came_from, bool_or(props->>'me' = 'true') AS me,
           count(*) FILTER (WHERE ev = 'client_press') AS spoke,
-          max((props->>'n')::int) FILTER (WHERE ev = 'client_tour' AND props->>'what' IN ('write', 'ask', 'remind', 'run')) AS tour_step,
+          max((props->>'n')::int) FILTER (WHERE ev = 'client_tour' AND props->>'what' IN ('write', 'give', 'ask', 'remind', 'run')) AS tour_step,
           bool_or(ev = 'client_tour' AND props->>'what' = 'done') AS tour_done,
           count(*) FILTER (WHERE ev = 'turn') AS turns,
           count(*) FILTER (WHERE ev = 'turn' AND reply IN ('again', 'help', 'kh_help', 'unknown')) AS missed,

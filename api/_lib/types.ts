@@ -76,7 +76,7 @@ export interface ParsedEntry {
   calc?: string; // "2*45": how the amount is made up, worked out by our code
 }
 
-export type IntentKind = "add" | "correct" | "remove_last" | "query_total" | "query_today" | "query_collect" | "close_day" | "promise" | "settle" | "query_history" | "rename" | "set_phone" | "query_shop" | "halve" | "remind" | "app" | "mine" | "clarify_answer" | "other";
+export type IntentKind = "add" | "correct" | "remove_last" | "query_total" | "query_today" | "query_collect" | "query_give" | "query_need" | "close_day" | "promise" | "settle" | "query_history" | "rename" | "set_phone" | "query_shop" | "halve" | "remind" | "app" | "mine" | "clarify_answer" | "other";
 
 export interface Intent {
   kind: IntentKind;
@@ -86,6 +86,7 @@ export interface Intent {
   nameKey?: string;
   due?: { inDays?: number; weekday?: string; dayOfMonth?: number; months?: number }; // promise: the day the customer said
   of?: { name?: string; nameKey?: string; amount?: number }; // correct, remove: which entry, when he says
+  amount?: number; // query_give: the udhaar he is thinking of; query_need: the cash he needs
   part?: number; // settle: 0.5 when half was paid
   days?: number; // query_today over the last few days
   to?: string; // rename
@@ -118,6 +119,8 @@ export interface PromiseNote {
 }
 export type CollectReply =
   | { key: "collect"; items: { name: string; amount: number; days: number; promised: boolean }[] }
+  | { key: "advice"; name: string; verdict: "give" | "less" | "collect" | "new"; why?: "late" | "old" | "never" | "full"; amount: number; room: number; balance: number; days: number; back: number }
+  | { key: "need"; amount: number; total: number; short: number; items: { name: string; amount: number }[] }
   | { key: "promised"; name: string; amount: number; days: number }
   | { key: "history"; name: string; balance: number; items: { amount: number; direction: Direction }[] }
   | { key: "period"; days: number; given: number; got: number }

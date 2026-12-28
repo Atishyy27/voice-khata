@@ -16,6 +16,11 @@ export function addDays(date: string, n: number): string;
 export function unpaid(list: Entry[]): { date: string; amount: number }[];
 export function customersOf(entries: Entry[], meta: MetaMap, today: string): Owing[];
 export function collect(entries: Entry[], meta: MetaMap, today: string): { ask: Ranked[]; wait: Ranked[]; rest: Ranked[] };
+export interface Advice { verdict: "give" | "less" | "collect" | "new"; why?: "late" | "old" | "never" | "full"; balance: number; days: number; back: number; room: number }
+export const OLD_DAYS: number;
+export function mostPaidBack(list: Entry[], days?: number): number;
+export function advise(entries: Entry[], meta: MetaMap, today: string, key: string, amount: number): Advice;
+export function reach(entries: Entry[], meta: MetaMap, today: string, need: number): { pick: Ranked[]; total: number; short: number };
 export function totals(entries: Entry[], meta: MetaMap, today: string): Totals;
 export function promiseDate(today: string, due?: { inDays?: number; weekday?: string; dayOfMonth?: number; months?: number }): string | null;
 export function lastWeekday(today: string, weekday?: string): string | null;

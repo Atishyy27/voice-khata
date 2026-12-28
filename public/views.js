@@ -1,4 +1,4 @@
-import { addDays, AGE_BANDS, cameBack, collect, customersOf, daysBetween, flow, packStatement, running, statementOf, totals } from "./book.mjs";
+import { addDays, advise, AGE_BANDS, cameBack, collect, customersOf, daysBetween, flow, packStatement, running, statementOf, totals } from "./book.mjs";
 import { monthName, niceDate, t } from "./i18n.js";
 import { box, button, calm, el, face, icon, money, pickOne, roll, rupees, tile, WIDE } from "./kit.js";
 import { expected, habit, insights } from "./engines.mjs";
@@ -219,9 +219,18 @@ export function createViews({ onScan, onAdd, onEdit, onCustomer, onTab, setup, s
       back,
       tile("w-hero", "", box("div", "line", face(c.name), name, (() => { const b = button("pill editc", t("editBtn"), () => onCustomer(c)); b.prepend(icon("pen")); return b; })()), box("p", "sum", roll(el("strong"), "p:" + c.key, Math.abs(c.balance)), el("span", "", t(c.balance > 0 ? "collectT" : c.balance < 0 ? "extra" : "paidUp"))),
         facts.length ? el("p", "sub", facts.join(". ")) : null, c.promise?.said ? el("q", "", c.promise.said) : null),
-      c.balance > 0 ? remindTile(c, d.meta[c.key] || {}, d.today) : null, W.line(running(c.list), d.today), tries(t("triesOne")),
+      adviceTile(c, d), c.balance > 0 ? remindTile(c, d.meta[c.key] || {}, d.today) : null, W.line(running(c.list), d.today), tries(t("triesOne")),
       tile("w-log", t("khata"), box("div", "acts2 left", (() => { const b = button("main", t("addEntry"), () => onAdd(c)); b.prepend(icon("plus")); return b; })(), copy, see), history),
     ].filter(Boolean));
+  }
+
+  // The same rule the voice answer uses, always on view before the next udhaar.
+  function adviceTile(c, d) {
+    const a = advise(c.list, d.meta, d.today, c.key, 0), ok = a.verdict === "give";
+    const v = { name: c.name, room: money(a.room), due: money(a.balance), back: money(a.back), n: a.days };
+    const w = tile("w-advice" + (ok ? " ok" : ""), t("advT"), el("p", "verdict", t(ok ? "adv_give" : "adv_collect", v)), el("p", "sub", t(ok ? "adv_back" : "adv_" + a.why, v)));
+    w.querySelector(".verdict").prepend(icon(ok ? "check" : "wait"));
+    return w;
   }
 
   function mine(d) {

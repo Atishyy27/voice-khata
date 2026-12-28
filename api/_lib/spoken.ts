@@ -93,11 +93,31 @@ export const isHalf = (text: string, entries: Entry[] = []) => HALF.test(normKey
 const AFTER = new Set("ne ko ka ke ki se ji ने को का के की से जी".split(" "));
 const COLLECT = /(kis|kin|kisse|kinse|किस|किन|किससे|किनसे)\s*(se|से)?\s.*(paise|paisa|पैसे|पैसा|lene|लेने|maang|mang|माँग|मांग)|who.*(collect|owes me|ask for money)/i;
 const SHOP_WORDS = /(^|\s)(udhaa?r|jama|khata|khate|उधार|जमा|खाता|खाते|grahak|ग्राहक)(?=\s|$)/i;
+// "Mohan ko 500 udhaar doon?" is a question. Whatever the model makes of it, nothing may be written.
+const GIVE_Q = /(^|\s)(दूँ|दूं|दूॅं|दू|doon|doonn?|dun|dedun|dedu|de du|du)(\s+(kya|ya|क्या|या|ki|कि)(\s.*)?)?$|(should|can|shall) i (give|lend)|(ok|okay|safe) to (give|lend)|(dena chahiye|de sakt[aei]|देना चाहिए|दे सकत[ाेी])/i;
+const REMIND = /(yaad|याद|remind)/i;
+const NEEDS = /(chahiye|chahie|चाहिए|चाहिये|need|zaroorat|zarurat|ज़रूरत|जरूरत)/i;
+const WHOM = /(kis|kin|किस|किन)\s?(se|से|ko|को)|\b(whom?)\b/i;
+export const asksToGive = (text: string) => GIVE_Q.test(normKey(text)) && !REMIND.test(text);
+export function asQuestion(entries: Entry[], intent: Intent, text: string, open?: { name: string; nameKey: string }): Intent {
+  const said = Math.max(0, ...extractAmounts(text));
+  if (asksToGive(text) && intent.kind !== "app") {
+    const one = intent.entries?.[0], who = one?.nameKey ? one : intent.nameKey ? intent : open;
+    return { kind: "query_give", name: who?.name ?? "", nameKey: who?.nameKey ?? "", amount: said || one?.amount || intent.amount || 0 };
+  }
+  if (intent.kind === "query_give") {
+    const who = intent.nameKey ? intent : open;
+    return { ...intent, name: who?.name ?? "", nameKey: who?.nameKey ?? "", amount: said };
+  }
+  if (intent.kind === "query_need" || (NEEDS.test(text) && WHOM.test(text) && said >= 100 && ["add", "mine", "other", "query_collect"].includes(intent.kind))) return { kind: "query_need", amount: said };
+  return intent;
+}
+
 // Said on the "my money" page but plainly about the shop: a customer by name, udhaar or jama, whom to collect from.
 export function aboutShop(entries: Entry[], text: string, friends: string[]): boolean {
   const words = normKey(text).split(" ").map(skeleton);
   if (friends.some((f) => words.includes(skeleton(f.split(" ")[0])))) return false;
-  return SHOP_WORDS.test(text) || COLLECT.test(text) || plainlySaid(entries, text) !== "";
+  return asksToGive(text) || (NEEDS.test(text) && WHOM.test(text)) || SHOP_WORDS.test(text) || COLLECT.test(text) || plainlySaid(entries, text) !== "";
 }
 
 function plainlySaid(entries: Entry[], text: string): string {

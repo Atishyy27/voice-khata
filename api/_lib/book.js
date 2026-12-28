@@ -1,9 +1,12 @@
 // Generated from public/book.mjs by scripts/sync-book.mjs. Do not edit.
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.validUpi = exports.CAME_BACK_DAYS = exports.addDays = exports.daysBetween = exports.AGE_BANDS = exports.ASK_AGAIN_DAYS = exports.ASK_AFTER_DAYS = void 0;
+exports.validUpi = exports.CAME_BACK_DAYS = exports.OLD_DAYS = exports.addDays = exports.daysBetween = exports.AGE_BANDS = exports.ASK_AGAIN_DAYS = exports.ASK_AFTER_DAYS = void 0;
 exports.unpaid = unpaid;
 exports.customersOf = customersOf;
+exports.mostPaidBack = mostPaidBack;
+exports.advise = advise;
+exports.reach = reach;
 exports.collect = collect;
 exports.totals = totals;
 exports.flow = flow;
@@ -66,6 +69,48 @@ function customersOf(entries, meta, today) {
         c.promise = p && c.balance > 0 && !c.list.some((e) => e.direction === "payment" && e.date >= p.on) ? p : undefined;
     }
     return [...map.values()];
+}
+// "Should I give him this on udhaar?" Four rules, in this order, all from his own rows. The model never decides.
+// 1 no khata yet: start small. 2 a promised day went by unpaid, or 3 the oldest udhaar is 45 days old, or he has never paid: collect first.
+// 4 otherwise up to the most he has ever paid back within 30 days, less what he owes now.
+exports.OLD_DAYS = 45;
+function mostPaidBack(list, days = 30) {
+    const pays = list.filter((e) => e.direction === "payment");
+    return Math.max(0, ...pays.map((p) => pays.reduce((s, q) => s + (q.date <= p.date && (0, exports.daysBetween)(q.date, p.date) < days ? q.amount : 0), 0)));
+}
+function advise(entries, meta, today, key, amount) {
+    const c = customersOf(entries, meta, today).find((x) => x.key === key);
+    if (!c)
+        return { verdict: "new", balance: 0, days: 0, back: 0, room: 0 };
+    const back = mostPaidBack(c.list), balance = Math.max(0, c.balance), base = { balance, days: c.age, back, room: 0 };
+    if (balance > 0 && c.promise && c.promise.date < today)
+        return { ...base, verdict: "collect", why: "late" };
+    if (balance > 0 && c.age >= exports.OLD_DAYS)
+        return { ...base, verdict: "collect", why: "old" };
+    if (!back)
+        return { ...base, verdict: "collect", why: "never" };
+    const room = Math.max(0, Math.floor((back - c.balance) / 10) * 10);
+    if (!room)
+        return { ...base, verdict: "collect", why: "full" };
+    return { ...base, room, verdict: !amount || amount <= room ? "give" : "less" };
+}
+// "I need 5,000 tomorrow, whom do I ask?" The fewest people whose dues reach it; nobody asked lately or with a later promise.
+function reach(entries, meta, today, need) {
+    const { ask, rest } = collect(entries, meta, today);
+    const pick = [];
+    let total = 0;
+    for (const c of [...[...ask].sort((a, b) => b.balance - a.balance), ...rest]) {
+        if (total >= need)
+            break;
+        pick.push(c);
+        total += c.balance;
+    }
+    for (const c of [...pick].reverse())
+        if (total - c.balance >= need) {
+            pick.splice(pick.indexOf(c), 1);
+            total -= c.balance;
+        }
+    return { pick, total, short: Math.max(0, need - total) };
 }
 // Whom to ask today, and why. ask = now, wait = asked lately or promised a later day, rest = too early.
 function collect(entries, meta, today) {

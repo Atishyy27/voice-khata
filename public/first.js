@@ -7,9 +7,9 @@ import { track } from "./track.js";
 const KEY = "vk-tour";
 const STEPS = [
   { id: "write", line: "मोहन का तीन सौ चालीस उधार लिखो", done: (m) => m.t === "ops" && m.ops.some((o) => o.op === "add") },
+  { id: "give", line: "मोहन को पाँच सौ का उधार और दूँ?", done: (m, s) => m.t === "say" && s.heard },
   { id: "ask", line: "आज किस से पैसे माँगूँ?", done: (m, s) => m.t === "say" && s.heard },
   { id: "remind", line: "अनिल को याद दिलाओ", done: (m) => m.t === "reminder" },
-  { id: "run", line: "डार्क मोड करो", done: (m) => m.t === "app" && m.do === "set" },
 ];
 export const tourSeen = () => localStorage.getItem(KEY) === "1";
 const over = () => localStorage.setItem(KEY, "1");
@@ -156,7 +156,7 @@ export function createTour({ say, facts, home, speaking }) {
       buzz();
       paint(true);
       step = at;
-const from = Date.now(), least = at === 1 || at === 2 ? 5000 : 3000;
+const from = Date.now(), least = at ? 5000 : 3000;
       const onward = () => { // the next line never talks over the answer
         if (step !== at) return;
         const gone = Date.now() - from;

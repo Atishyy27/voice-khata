@@ -10,7 +10,7 @@ import { reminder } from "./reminder";
 import { greeting, say } from "./replies";
 import { appendToSheet, rowsFor, sheetUrl } from "./sheet";
 import { friends } from "./paisa";
-import { aboutShop, chosenCustomer, isUndo, appWords, heardAny, isHalf, leftSomeoneOut, namesOther, onlySaidNames, skeleton } from "./spoken";
+import { asQuestion, aboutShop, chosenCustomer, isUndo, appWords, heardAny, isHalf, leftSomeoneOut, namesOther, onlySaidNames, skeleton } from "./spoken";
 import { track } from "./telemetry";
 import { Ears, Mouth, voiceReady } from "./voice";
 import type { MetaMap } from "./book";
@@ -43,6 +43,13 @@ export function disclosure(lang: string): string {
 }
 
 // If the transcript holds exactly one amount and the LLM wrote a different one, the transcript wins.
+// "chai 20, auto 50, sabzi 250": as many amounts said as things listed, so each keeps its own, in the order spoken.
+// The model once wrote the last amount twice.
+export function inOrder(amounts: number[], text: string): number[] {
+  const said = extractAmounts(text), same = (a: number[], b: number[]) => [...a].sort().join() === [...b].sort().join();
+  return amounts.length > 1 && said.length === amounts.length && amounts.every((a) => said.includes(a)) && !same(said, amounts) ? said : amounts;
+}
+
 export function crossCheck(raw: Intent, text: string): Intent {
   const intent = raw.kind === "add" ? { ...raw, entries: raw.entries?.map((e) => { const sum = workOut(/[*+]/.test(e.calc ?? "") || !(e.amount > 0) ? e.calc : undefined, text); if (sum) return { ...e, amount: sum };
     const price = raw.entries!.length === 1 && !(e.amount > 0) ? priceInWords(text) : null;
@@ -63,6 +70,10 @@ export function crossCheck(raw: Intent, text: string): Intent {
     return { ...intent, of: { nameKey: intent.fix.nameKey, amount: two[0] }, fix: { amount: two[1] } };
   }
   const heard = extractAmounts(text);
+  if (intent.kind === "add" && (intent.entries?.length ?? 0) > 1 && !intent.entries!.some((e) => e.calc)) {
+    const right = inOrder(intent.entries!.map((e) => e.amount), text);
+    return { ...intent, entries: intent.entries!.map((e, i) => ({ ...e, amount: right[i] })) };
+  }
   if (heard.length !== 1) return intent;
   const a = heard[0];
   if (intent.kind === "add" && intent.entries?.length === 1 && !intent.entries[0].calc && intent.entries[0].amount !== a) {
@@ -174,6 +185,10 @@ export function crossCheckKharcha(raw: KharchaIntent, text: string): KharchaInte
     return price ? { ...it, amount: price, calc: "words" } : { ...it, calc: undefined }; }).filter((it) => it.amount > 0 || raw.kind === "settle");
   const intent: KharchaIntent = items ? (items.length ? { ...raw, items } : { kind: "other" }) : raw;
   const heard = extractAmounts(text);
+  if (intent.kind === "add" && (intent.items?.length ?? 0) > 1 && !intent.items!.some((it) => it.calc || it.split)) {
+    const right = inOrder(intent.items!.map((it) => it.amount), text);
+    return { ...intent, items: intent.items!.map((it, i) => ({ ...it, amount: right[i] })) };
+  }
   if (heard.length !== 1) return intent;
   const a = heard[0];
   if (intent.kind === "add" && intent.items?.length === 1 && !intent.items[0].calc && intent.items[0].amount !== a) {
@@ -508,6 +523,7 @@ export class Session {
       ? { intent: chosen ?? ({ kind: "other" } as Intent), model: "pending" }
       : await parseUtterance(text, { customers: customers(this.state.entries), pending: this.state.pending, open: customers(this.state.entries).find((c) => c.nameKey === this.openKey) });
     if (turn !== this.turn || this.closed) return;
+    if (!direct && !chosen) parsed.intent = asQuestion(this.state.entries, parsed.intent, text, customers(this.state.entries).find((c) => c.nameKey === this.openKey));
     if (leftSomeoneOut(this.state.entries, parsed.intent, text)) {
       const second = await parseUtterance(text, { customers: customers(this.state.entries), pending: this.state.pending });
       if (turn !== this.turn || this.closed) return;

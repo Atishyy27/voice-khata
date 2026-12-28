@@ -12,17 +12,17 @@ const SARVAM_URL = "https://api.sarvam.ai/v2/chat/completions";
 // then to Gemini, each with its own quota. PARSE_MODELS (comma list) overrides the order for tests.
 const MODELS = ["sarvam-105b", "sarvam-105b", "openai/gpt-oss-20b", "openai/gpt-oss-120b", "gemini-flash-lite-latest"];
 const GEMINI_URL = (m: string) => `https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`;
-const KINDS: IntentKind[] = ["add", "correct", "remove_last", "query_total", "query_today", "query_collect", "close_day", "promise", "settle", "query_history", "rename", "set_phone", "query_shop", "halve", "remind", "app", "mine", "clarify_answer", "other"];
+const KINDS: IntentKind[] = ["add", "correct", "remove_last", "query_total", "query_today", "query_collect", "query_give", "query_need", "close_day", "promise", "settle", "query_history", "rename", "set_phone", "query_shop", "halve", "remind", "app", "mine", "clarify_answer", "other"];
 const KH_KINDS: KharchaKind[] = ["shop", "app", "add", "correct", "remove", "settle", "query_owed", "query_today", "query_month", "query_category", "other"];
 
 const RULES = `You turn one utterance from an Indian kirana shopkeeper into JSON for his credit ledger (khata).
 The utterance can be in any Indian language mixed with English. Reply with one JSON object only.
 
-{"kind": "add"|"correct"|"remove_last"|"query_total"|"query_today"|"query_collect"|"close_day"|"promise"|"settle"|"query_history"|"rename"|"set_phone"|"query_shop"|"halve"|"remind"|"app"|"mine"|"clarify_answer"|"other",
+{"kind": "add"|"correct"|"remove_last"|"query_total"|"query_today"|"query_collect"|"query_give"|"query_need"|"close_day"|"promise"|"settle"|"query_history"|"rename"|"set_phone"|"query_shop"|"halve"|"remind"|"app"|"mine"|"clarify_answer"|"other",
  "entries": [{"name": string, "nameKey": string, "amount": number, "direction": "credit"|"payment", "dayOffset": number, "weekday"?: string, "note": string, "calc"?: string}],
  "of"?: {"nameKey"?: string, "amount"?: number},
  "fix": {"amount"?: number, "name"?: string, "nameKey"?: string, "direction"?: "credit"|"payment"},
- "name": string, "nameKey": string, "due": {"inDays"?: number, "weekday"?: string, "dayOfMonth"?: number, "months"?: number}, "days"?: number, "to"?: string, "phone"?: string}
+ "name": string, "nameKey": string, "due": {"inDays"?: number, "weekday"?: string, "dayOfMonth"?: number, "months"?: number}, "days"?: number, "amount"?: number, "to"?: string, "phone"?: string}
 
 kind:
 - add: new entries. One utterance can hold several ("Ramesh ka 340 udhaar, kal 200 diya tha" is two entries).
@@ -53,6 +53,9 @@ APP_LINE
 - query_total: asks one customer's balance ("Ramesh ka total?", "kitna baaki hai").
 - query_today: asks how much credit went out: today ("aaj kitna udhaar gaya"), or a period with "days": this week 7, this month 30.
 - query_collect: asks whom to collect from ("aaj kis se paise lene hain", "kisko yaad dilana hai", "who owes me the most").
+- query_give: he ASKS whether to give a customer udhaar; nothing has been given yet ("Mohan ko 500 udhaar doon?", "Sita ko udhaar dena chahiye kya",
+  "should I give Anil 300 on credit", "रमेश को सौ का उधार दूँ या नहीं"). name/nameKey, and "amount" if said, else 0. Never add for this.
+- query_need: he needs a sum of cash and asks how to reach it ("kal 5000 chahiye, kisse maangu", "supplier ko 3000 dena hai, kisse lun"). Put the sum in "amount".
 - close_day: the shop is closing, or he asks for the whole day's account ("dukaan band", "aaj ka hisaab batao").
 - promise: a customer said when he WILL pay; no money came yet ("Anil ne kaha shukravar ko dega", "Sita parso degi").
   Put the customer in name/nameKey and the day in due: a named weekday -> {"weekday":"friday"} (English name),
@@ -294,6 +297,7 @@ export function toIntent(raw: any): Intent {
     if (Object.keys(of).length) intent.of = of;
   }
   if (kind === "query_today" && Number(raw.days) > 1) intent.days = Math.min(365, Math.round(Number(raw.days)));
+  if (kind === "query_give" || kind === "query_need") intent.amount = amount(raw.amount) ?? 0;
   if (kind === "settle" && Number(raw.part) > 0 && Number(raw.part) < 1) intent.part = Number(raw.part);
   if (kind === "rename") intent.to = String(raw.to ?? "").trim().slice(0, 60);
   if (kind === "set_phone") intent.phone = String(raw.phone ?? "").replace(/\D/g, "").slice(0, 13);
@@ -313,7 +317,7 @@ export function toIntent(raw: any): Intent {
     else if (day) intent.due = { weekday: day };
     else if (raw.due.inDays != null && Number.isFinite(n)) intent.due = { inDays: n };
   }
-  if (["query_total", "clarify_answer", "promise", "settle", "query_history", "rename", "set_phone", "remind"].includes(kind)) {
+  if (["query_total", "clarify_answer", "promise", "settle", "query_history", "rename", "set_phone", "remind", "query_give"].includes(kind)) {
     const k = key(raw.nameKey || raw.name);
     if (!k && kind === "clarify_answer") return { kind: "other" };
     intent.name = String(raw.name || raw.nameKey || ""); // empty: the customer open on the page, or the ledger asks

@@ -11,7 +11,7 @@ async function look(since: Date, quietFor: number) {
       count(*) FILTER (WHERE ev = 'turn' AND reply IN ('again', 'help', 'kh_help', 'unknown')) AS missed,
       count(*) FILTER (WHERE ev IN ('error', 'client_js_error', 'client_mic_error', 'client_turn_timeout')) AS errors,
       count(*) FILTER (WHERE ev = 'client_rage') AS rage,
-      max((props->>'n')::int) FILTER (WHERE ev = 'client_tour' AND props->>'what' IN ('write', 'ask', 'remind', 'run')) AS step,
+      max((props->>'n')::int) FILTER (WHERE ev = 'client_tour' AND props->>'what' IN ('write', 'give', 'ask', 'remind', 'run')) AS step,
       bool_or(ev = 'client_tour' AND props->>'what' = 'done') AS done,
       string_agg(DISTINCT lang, ',') AS langs, (array_agg(props->>'page' ORDER BY at DESC) FILTER (WHERE props->>'page' <> ''))[1] AS last_page
     FROM vk_events WHERE at > ${since.toISOString()}::timestamptz AND session IS NOT NULL GROUP BY session

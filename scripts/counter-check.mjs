@@ -33,6 +33,9 @@ const S = [
   ["hi", "khata", [["Raju ko 100 likho", [cr("raju", 100)]], ["Mohan ne aadha paisa de diya", [pay("mohan verma", 100)]], ["Raju ko 40 udhaar", [cr("raju", 40)]], ["galat, Sunita tha", ["= sunita"]]]],
   ["hi", "khata", [["Sunita ka 150 baaki hai, yaad rakhna", /₹150/], ["Lakshmi ko 50 rupaye wapas diye maine", [cr("lakshmi", 50)]], ["Raju ko 70 udhaar", [cr("raju", 70)]], ["usne 20 diye abhi", [pay("raju", 20)]]]],
   ["hi", "kharcha", [["parking 20", ["$ 20"]], ["parking 30 thi", ["~ parking 30"]], ["settings kholo", ["> go settings"]]]],
+  // Questions before the goods leave, and cash needed by a day: answered, never written.
+  ["hi", "khata", [["Anil Yadav ko 300 udhaar doon?", /नहीं|तक दीजिए|दे सकते/], ["मोहन को पाँच सौ का उधार दूँ या नहीं", /अभी नहीं.*नहीं लौटाया/], ["Priyanka ko 200 udhaar dena chahiye kya", /पुराना हिसाब नहीं/], ["kal 1500 chahiye, kisse maangu", /1,500 के लिए/]]],
+  ["en", "khata", [["Should I give Anil Yadav 100 more on credit?", /Not yet|up to|you can give/], ["Mohan took goods worth 90 on credit", [cr("mohan verma", 90)]], ["I need 2000 tomorrow, whom should I ask", /To get ₹2,000/]]],
   // The assistant runs the app itself, and finds the right book from any page. "> x" is an act on the app.
   ["hi", "khata", [["reports dikhao", ["> go reports"]], ["dark mode kar do", ["> set dark true"]], ["rakam chhupa do", ["> set hide true"]], ["Mohan ko yaad dilao", ["> remind mohan verma"]]]],
   ["hi", "khata", [["chai 20 auto 50", ["> go money", "$ 20", "$ 50"]], ["Mohan ka 60 udhaar likho", ["> go today", cr("mohan verma", 60)]]]],
