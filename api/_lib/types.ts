@@ -68,7 +68,7 @@ export interface ParsedEntry {
   note?: string;
 }
 
-export type IntentKind = "add" | "correct" | "remove_last" | "query_total" | "query_today" | "clarify_answer" | "other";
+export type IntentKind = "add" | "correct" | "remove_last" | "query_total" | "query_today" | "query_collect" | "close_day" | "promise" | "clarify_answer" | "other";
 
 export interface Intent {
   kind: IntentKind;
@@ -76,6 +76,7 @@ export interface Intent {
   fix?: { amount?: number; name?: string; nameKey?: string; direction?: Direction };
   name?: string;
   nameKey?: string;
+  due?: { inDays?: number; weekday?: string }; // promise: the day the customer said
 }
 
 export interface Customer {
@@ -84,6 +85,17 @@ export interface Customer {
 }
 
 export type Op = { op: "add"; entry: Entry } | { op: "update"; id: string; patch: Partial<Entry> } | { op: "remove"; id: string };
+
+// Money collection: whom to ask, a promise to pay, the end of the day.
+export interface PromiseNote {
+  nameKey: string;
+  date: string;
+  on: string;
+}
+export type CollectReply =
+  | { key: "collect"; items: { name: string; amount: number; days: number; promised: boolean }[] }
+  | { key: "promised"; name: string; amount: number; days: number }
+  | { key: "closed"; given: number; got: number; due: number; first?: string };
 
 export interface Pending {
   intent: Intent;
@@ -99,6 +111,7 @@ export interface SessionState {
 }
 
 export type Reply =
+  | CollectReply
   | { key: "added"; items: { name: string; amount: number; direction: Direction; balance: number }[] }
   | { key: "corrected"; name: string; amount: number; direction: Direction; balance: number }
   | { key: "total"; name: string; balance: number }
@@ -119,4 +132,5 @@ export interface TurnResult {
   ops: Op[];
   reply: Reply;
   state: SessionState;
+  promise?: PromiseNote;
 }

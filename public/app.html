@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#0b5d45">
+<link rel="icon" href="/icon.svg">
+<title>Voice Khata</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mukta:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body class="app">
+<header class="top">
+  <h1 id="shopName">Voice Khata</h1>
+  <span id="sample" class="sample" data-t="sample" hidden></span>
+  <button id="langbtn" class="quiet" type="button"></button>
+  <button id="shopbtn" class="quiet" type="button" data-t="shopBtn"></button>
+</header>
+
+<main id="main">
+  <section id="home" aria-labelledby="dueLine"></section>
+  <section id="person" aria-live="off"></section>
+  <section id="voice">
+    <div id="talkhead"><div id="status" role="status" aria-live="polite"></div><button id="hideTalk" class="quiet" type="button" data-t="close" data-label="hideTalk"></button></div>
+    <div id="thread" tabindex="-1"></div>
+    <div id="tries"><p data-t="tryT"></p><div id="tryList"></div></div>
+    <div class="composer">
+      <div class="cmp-row">
+        <label class="sr" for="textIn" data-t="type"></label>
+        <input id="textIn" type="text" maxlength="300" autocomplete="off" enterkeyhint="send" data-ph="type">
+        <button id="send" type="button" data-label="send">
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M2 21l21-9L2 3v7l15 2-15 2z"/></svg>
+        </button>
+        <div class="mic-wrap">
+          <div id="timer">0:00</div>
+          <button id="talk" type="button" data-label="mic">
+            <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path fill="currentColor" d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-2.08A7 7 0 0 0 19 12h-2z"/></svg>
+          </button>
+        </div>
+      </div>
+      <p id="hint" data-t="hint"></p>
+    </div>
+  </section>
+</main>
+
+<div id="toast" role="status"></div>
+
+<dialog id="picker" aria-labelledby="pickT">
+  <h2 id="pickT" data-t="speakIn"></h2>
+  <div id="langs"></div>
+  <h2 data-t="screenText"></h2>
+  <div class="lgrid" id="screens"><button type="button" data-screen="hi" lang="hi">हिन्दी</button><button type="button" data-screen="en" lang="en">English</button></div>
+  <form method="dialog"><button class="quiet" data-t="close"></button></form>
+</dialog>
+
+<dialog id="shop" aria-labelledby="shopT">
+  <h2 id="shopT" data-t="shopT"></h2>
+  <p id="demoNote" data-t="demoNote"></p>
+  <form id="shopForm" novalidate>
+    <label for="fName" data-t="shopName"></label>
+    <input id="fName" maxlength="60" autocomplete="organization">
+    <label for="fUpi" data-t="upi"></label>
+    <input id="fUpi" maxlength="100" autocomplete="off" inputmode="email" autocapitalize="none" aria-describedby="upiHint">
+    <p id="upiHint" class="small" data-t="upiHint"></p>
+    <button class="main" data-t="save"></button>
+  </form>
+  <div class="acts">
+    <button id="csv" type="button" data-t="csv"></button>
+    <button id="backup" type="button" data-t="backup"></button>
+    <button id="restore" type="button" data-t="restore"></button>
+    <input id="file" type="file" accept="application/json,.json" hidden>
+    <div id="restoreAsk" hidden><p></p><button type="button" class="danger" data-t="replace"></button></div>
+    <button id="reset" type="button" data-t="reset"></button>
+    <a id="otherShop"></a>
+  </div>
+  <p class="small" id="where" data-t="where"></p>
+  <form method="dialog"><button class="quiet" data-t="close"></button></form>
+</dialog>
+<script type="module" src="/app.js"></script>
+</body>
+</html>

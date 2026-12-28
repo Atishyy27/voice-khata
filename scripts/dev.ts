@@ -11,12 +11,12 @@ for (const line of existsSync(".env.local") ? readFileSync(".env.local", "utf8")
   if (m && !process.env[m[1]]) process.env[m[1]] = m[2].trim().replace(/^"|"$/g, "");
 }
 
-const TYPES: Record<string, string> = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css" };
+const TYPES: Record<string, string> = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8", ".svg": "image/svg+xml", ".css": "text/css" };
 const root = join(process.cwd(), "public");
 const server = http.createServer((req, res) => {
   if ((req.url ?? "").split("?")[0] === "/api/admin") return adminHandler(req, res);
   const path = normalize(decodeURIComponent((req.url ?? "/").split("?")[0])).replace(/^([\\/]\.\.)+/, "");
-  const file = join(root, path === "/" || path === "\\" ? "index.html" : path);
+  const file = join(root, path === "/" || path === "\\" ? "index.html" : extname(path) ? path : path + ".html");
   if (!file.startsWith(root) || !existsSync(file)) {
     res.statusCode = 404;
     return res.end("not found");

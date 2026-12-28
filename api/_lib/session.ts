@@ -11,6 +11,7 @@ import { appendToSheet, rowsFor, sheetUrl } from "./sheet";
 import { chosenCustomer, onlySaidNames } from "./spoken";
 import { track } from "./telemetry";
 import { Ears, Mouth, voiceReady } from "./voice";
+import type { MetaMap } from "../../public/book.mjs";
 import type { Entry, Expense, Intent, KharchaIntent, Op, SessionState } from "./types";
 
 const FRAME_BYTES = 1024;
@@ -109,8 +110,24 @@ function validExpenses(raw: unknown): Expense[] {
     .slice(0, 5000) as Expense[];
 }
 
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+export function validMeta(raw: unknown): MetaMap {
+  const out: MetaMap = Object.create(null);
+  if (!Array.isArray(raw)) return out;
+  for (const m of raw.slice(0, 5000)) {
+    if (!m || typeof m.nameKey !== "string") continue;
+    const p = m.promise;
+    out[m.nameKey] = {
+      ...(DATE.test(m.asked) ? { asked: m.asked } : {}),
+      ...(p && DATE.test(p.date) && DATE.test(p.on) ? { promise: { date: p.date, on: p.on } } : {}),
+    };
+  }
+  return out;
+}
+
 export class Session {
   private state: SessionState = { entries: [], lastIds: [] };
+  private meta: MetaMap = {};
   private kState: KharchaState = { expenses: [], lastIds: [] };
   private mode: "khata" | "kharcha" = "khata";
   private lang = "hi-IN";
@@ -183,11 +200,16 @@ export class Session {
       return;
     }
     if (m.t === "undo") return this.undo(m.id);
+    if (m.t === "asked") {
+      if (typeof m.nameKey === "string") this.meta = { ...this.meta, [m.nameKey]: { ...this.meta[m.nameKey], asked: istToday() } };
+      return;
+    }
     if (!this.stt) return;
     if (m.t === "press") return this.press();
     if (m.t === "release") return this.release();
     if (m.t === "text") return this.typed(m.text);
     if (m.t === "greet") return this.greet();
+    if (m.t === "close") return this.closeDay();
     if (m.t === "remind") return this.remind(m.nameKey, m.lang);
   }
 
@@ -207,6 +229,7 @@ export class Session {
     this.sheetOn = m.sheet === true;
     this.mode = modeOf(m.mode);
     this.state = { entries: validEntries(m.entries), lastIds: [] };
+    this.meta = validMeta(m.meta);
     this.kState = { expenses: validExpenses(m.entries), lastIds: [] };
     this.stt?.close();
     this.stt = this.makeStt();
@@ -336,7 +359,7 @@ export class Session {
     if (this.mode === "kharcha") return this.kharchaTurn(turn, text, sttMs);
 
     const parseStart = Date.now();
-    const lctx = { today: istToday(), now: new Date().toISOString(), newId: () => randomUUID() };
+    const lctx = this.ledgerCtx();
     // A short yes or no to a held question needs no model call.
     const direct = answerPending(this.state, text, lctx);
     const chosen = direct ? null : chosenCustomer(this.state, text);
@@ -356,6 +379,11 @@ export class Session {
     const stamped = stampWords(result.ops, result.state.entries, words);
     this.state = { ...result.state, entries: stamped.entries };
     if (result.ops.length) this.send({ t: "ops", ops: stamped.ops });
+    if (result.promise) {
+      const { nameKey, date, on } = result.promise;
+      this.meta = { ...this.meta, [nameKey]: { ...this.meta[nameKey], promise: { date, on } } };
+      this.send({ t: "promise", nameKey, promise: { date, on, said: words.slice(0, MAX_SAID) } });
+    }
     if (this.sheetOn && result.ops.length) void appendToSheet(rowsFor(before, result.ops, this.sid, istTime(), Date.now().toString(36))).then((ok) => this.send({ t: "sheet_saved", ok }));
 
     const kind = direct ? "pending_answer" : intent.kind;
@@ -385,6 +413,18 @@ export class Session {
     const disclose = !this.greeted;
     const done = await this.speak(turn, disclose ? `${disclosure(this.lang)} ${text}` : text, timing);
     if (done && disclose) this.greeted = true;
+  }
+
+  private ledgerCtx() {
+    return { today: istToday(), now: new Date().toISOString(), newId: () => randomUUID(), meta: this.meta };
+  }
+
+  private async closeDay() {
+    if (this.holding || this.turns >= MAX_TURNS) return;
+    this.turns++;
+    this.interrupt();
+    this.releasedAt = Date.now();
+    await this.reply(this.turn, say(applyIntent(this.state, { kind: "close_day" }, this.ledgerCtx()).reply, this.lang), {});
   }
 
   private async greet() {

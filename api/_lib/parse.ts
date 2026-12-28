@@ -9,16 +9,16 @@ const SARVAM_URL = "https://api.sarvam.ai/v2/chat/completions";
 // then to Gemini, each with its own quota. PARSE_MODELS (comma list) overrides the order for tests.
 const MODELS = ["sarvam-105b", "openai/gpt-oss-20b", "openai/gpt-oss-120b", "gemini-flash-lite-latest"];
 const GEMINI_URL = (m: string) => `https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`;
-const KINDS: IntentKind[] = ["add", "correct", "remove_last", "query_total", "query_today", "clarify_answer", "other"];
+const KINDS: IntentKind[] = ["add", "correct", "remove_last", "query_total", "query_today", "query_collect", "close_day", "promise", "clarify_answer", "other"];
 const KH_KINDS: KharchaKind[] = ["add", "correct", "query_today", "query_month", "query_category", "other"];
 
 const RULES = `You turn one utterance from an Indian kirana shopkeeper into JSON for his credit ledger (khata).
 The utterance can be in any Indian language mixed with English. Reply with one JSON object only.
 
-{"kind": "add"|"correct"|"remove_last"|"query_total"|"query_today"|"clarify_answer"|"other",
+{"kind": "add"|"correct"|"remove_last"|"query_total"|"query_today"|"query_collect"|"close_day"|"promise"|"clarify_answer"|"other",
  "entries": [{"name": string, "nameKey": string, "amount": number, "direction": "credit"|"payment", "dayOffset": number, "note": string}],
  "fix": {"amount"?: number, "name"?: string, "nameKey"?: string, "direction"?: "credit"|"payment"},
- "name": string, "nameKey": string}
+ "name": string, "nameKey": string, "due": {"inDays"?: number, "weekday"?: string}}
 
 kind:
 - add: new entries. One utterance can hold several ("Ramesh ka 340 udhaar, kal 200 diya tha" is two entries).
@@ -30,6 +30,14 @@ kind:
   "galat hai hata do", ಅಳಿಸಿ, ತೆಗೆದುಬಿಡಿ, நீக்கு, அழி, తీసేయి, తొలగించు. With a new value it is correct instead.
 - query_total: asks one customer's balance ("Ramesh ka total?", "kitna baaki hai").
 - query_today: asks today's total credit ("aaj kitna udhaar gaya").
+- query_collect: asks whom to collect from ("aaj kis se paise lene hain", "kisko yaad dilana hai", "who owes me the most").
+- close_day: the shop is closing, or he asks for the whole day's account ("dukaan band", "aaj ka hisaab batao").
+- promise: a customer said when he WILL pay; no money came yet ("Anil ne kaha shukravar ko dega", "Sita parso degi").
+  Put the customer in name/nameKey and the day in due: a named weekday -> {"weekday":"friday"} (English name),
+  otherwise {"inDays": n}: aaj 0, kal 1, parso 2, "agle hafte" 7, "pehli tareekh" is the days left if you know them, else 7.
+  "diya", "de gaya" (past) is a payment, never a promise. If goods were also taken on credit in the same sentence, the
+  kind is add, with the entry in entries and the promised day in due: "Sita ko 100 ka udhaar, parso degi" ->
+  {"kind":"add","entries":[{"name":"Sita","nameKey":"sita","amount":100,"direction":"credit","dayOffset":0}],"due":{"inDays":2}}.
 - clarify_answer: only when the agent just asked which customer; put what was said in name/nameKey.
 - other: anything else.
 
@@ -216,7 +224,13 @@ export function toIntent(raw: any): Intent {
     if (!Object.keys(fix).length) return { kind: "other" };
     intent.fix = fix;
   }
-  if (kind === "query_total" || kind === "clarify_answer") {
+  if ((kind === "promise" || kind === "add") && raw.due) {
+    const day = String(raw.due.weekday ?? "").trim().toLowerCase();
+    const n = Number(raw.due.inDays);
+    if (day) intent.due = { weekday: day };
+    else if (raw.due.inDays != null && Number.isFinite(n)) intent.due = { inDays: n };
+  }
+  if (kind === "query_total" || kind === "clarify_answer" || kind === "promise") {
     const k = key(raw.nameKey || raw.name);
     if (!k) return { kind: "other" };
     intent.name = String(raw.name || raw.nameKey);

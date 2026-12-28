@@ -1,0 +1,54 @@
+// Screen text only. What the app hears and speaks follows the language chosen for speech.
+const T = {
+  en: {
+    sample: "Sample data", shopBtn: "Shop", speakIn: "Speak in", screenText: "Screen text", beta: "Beta, not reviewed by native speakers", exp: "Experimental", close: "Close",
+    out: "out on udhaar", outSub: "{n} customers owe you. {late} is 30 days old or more.", outSub1: "1 customer owes you. {late} is 30 days old or more.", outNone: "Nobody owes you anything.",
+    ageTitle: "How old the unpaid money is, in days", b0: "Under 15", b1: "15 to 29", b2: "30 to 59", b3: "60 or more",
+    ask: "Ask today", askNone: "Nobody needs asking today.", wait: "Already asked or promised", rest: "Too early to ask", clear: "All paid",
+    why_old: "Unpaid for {n} days", why_promise_due: "Promised to pay by {d}", why_promised: "Will pay by {d}", why_asked: "Asked {n} days ago", why_asked0: "Asked today", why_asked1: "Asked yesterday", why_early: "Unpaid for {n} days", why_early0: "Taken today", why_early1: "Taken yesterday", why_clear: "Paid in full", why_adv: "Paid {amt} extra",
+    find: "Find a customer", noMatch: "No customer with that name.", closeDay: "Close the day", today: "Today: {given} given, {got} received",
+    back: "Back to all customers", owes: "owes", paidUp: "has paid in full", extra: "has paid extra",
+    remindTitle: "Remind", remindLang: "Customer's language", hear: "Hear the reminder", sendWa: "Send on WhatsApp", withLink: "The message carries a link to this statement.", phone: "WhatsApp number", phoneHint: "10 digits. Leave empty to pick the contact in WhatsApp.", copy: "Copy statement link", copied: "Link copied", see: "Open statement",
+    askedOn: "Last asked on {d}.", promisedBy: "Said they will pay by {d}.",
+    khata: "Khata", date: "Date", udhaar: "Udhaar", jama: "Jama", 
+    emptyT: "Your khata is empty", emptyB: "Hold the button and say who took what, like “Ramesh ka teen sau chalis udhaar”. It is written here and stays on this device.", pick: "Choose a customer to see their khata.",
+    tryT: "Try saying, or tap", hint: "Hold, speak, let go", hintKey: "Hold the button or the space bar, speak, let go", type: "Or type it here", send: "Send", mic: "Hold to speak",
+    ready: "Ready", connecting: "Connecting…", retry: "Reconnecting…", listen: "Listening", think: "Working it out", speak: "Speaking", noServer: "No answer from the server. Check the network and reload.", allowMic: "Allow the microphone, then hold again. You can also type.", slow: "The network is slow. Please say it again.", dropped: "The network dropped. This entry was not saved. Please say it again.", wait1: "Still connecting, one moment.",
+    undo: "Remove", err: "Something went wrong", promiseCard: "Will pay by {d}", hideTalk: "Hide conversation",
+    shopT: "Your shop", shopName: "Shop name", upi: "UPI ID for payments", upiHint: "Shown on statements so customers can pay you. Example: name@bank", upiBad: "That is not a UPI ID. It looks like name@bank.", save: "Save", saved: "Saved", csv: "Download as spreadsheet (CSV)", backup: "Download backup", restore: "Restore from backup", restored: "Khata restored", badFile: "That file is not a Voice Khata backup.", restoreAsk: "This replaces the {n} entries now in this khata.", replace: "Replace khata",
+    where: "The khata is kept in this browser. Download a backup before clearing it or changing phones.", demoNote: "This is a made-up shop with made-up customers. Change anything you like.", reset: "Reset sample data", mine: "Start my own khata", demoOpen: "Open the demo shop",
+    tries: ["आज किस से पैसे माँगूँ?", "रमेश का तीन सौ चालीस उधार लिखो", "मोहन ने पाँच सौ दिए", "अनिल ने कहा शुक्रवार को देगा"],
+  },
+  hi: {
+    sample: "नमूना डेटा", shopBtn: "दुकान", speakIn: "बोलने की भाषा", screenText: "स्क्रीन की भाषा", beta: "Beta, अभी जाँच बाकी", exp: "प्रयोग", close: "बंद करें",
+    out: "उधार बाकी है", outSub: "{n} ग्राहकों से लेने हैं। {late} तीस दिन या उससे पुराना है।", outSub1: "1 ग्राहक से लेने हैं। {late} तीस दिन या उससे पुराना है।", outNone: "किसी से कुछ लेना बाकी नहीं।",
+    ageTitle: "बाकी पैसा कितने दिन पुराना है", b0: "15 से कम", b1: "15 से 29", b2: "30 से 59", b3: "60 या ज़्यादा",
+    ask: "आज इनसे माँगें", askNone: "आज किसी से माँगने की ज़रूरत नहीं।", wait: "पूछ चुके या वादा है", rest: "अभी जल्दी है", clear: "हिसाब बराबर",
+    why_old: "{n} दिन से बाकी", why_promise_due: "{d} तक देने का वादा था", why_promised: "{d} तक देंगे", why_asked: "{n} दिन पहले पूछा", why_asked0: "आज पूछा", why_asked1: "कल पूछा", why_early: "{n} दिन से बाकी", why_early0: "आज लिया", why_early1: "कल लिया", why_clear: "पूरा दे दिया", why_adv: "{amt} ज़्यादा जमा",
+    find: "ग्राहक ढूँढें", noMatch: "इस नाम का ग्राहक नहीं मिला।", closeDay: "दिन का हिसाब सुनें", today: "आज: {given} उधार गया, {got} वापस आया",
+    back: "सब ग्राहक", owes: "से लेने हैं", paidUp: "का हिसाब बराबर है", extra: "का ज़्यादा जमा है",
+    remindTitle: "याद दिलाएँ", remindLang: "ग्राहक की भाषा", hear: "संदेश सुनें", sendWa: "WhatsApp पर भेजें", withLink: "संदेश में इस हिसाब का लिंक भी जाएगा।", phone: "WhatsApp नंबर", phoneHint: "10 अंक। खाली छोड़ें तो WhatsApp में नाम चुनें।", copy: "हिसाब का लिंक कॉपी करें", copied: "लिंक कॉपी हो गया", see: "हिसाब खोलें",
+    askedOn: "पिछली बार {d} को पूछा।", promisedBy: "{d} तक देने को कहा है।",
+    khata: "खाता", date: "तारीख", udhaar: "उधार", jama: "जमा",
+    emptyT: "खाता अभी खाली है", emptyB: "बटन दबाकर बोलिए किसने क्या लिया, जैसे “रमेश का तीन सौ चालीस उधार”। यहीं लिख जाएगा और इसी फ़ोन में रहेगा।", pick: "खाता देखने के लिए ग्राहक चुनें।",
+    tryT: "ऐसे बोलिए, या दबाइए", hint: "दबाकर रखें, बोलें, छोड़ें", hintKey: "बटन या स्पेस बार दबाकर रखें, बोलें, छोड़ें", type: "या यहाँ लिखें", send: "भेजें", mic: "दबाकर बोलें",
+    ready: "तैयार", connecting: "जुड़ रहा हूँ…", retry: "दोबारा जुड़ रहा हूँ…", listen: "सुन रहा हूँ", think: "सोच रहा हूँ", speak: "बोल रहा हूँ", noServer: "सर्वर से जवाब नहीं आया। नेटवर्क जाँचें, फिर पेज दोबारा खोलें।", allowMic: "माइक की अनुमति दें, फिर दबाएँ। लिख भी सकते हैं।", slow: "नेटवर्क धीमा है, फिर से बोलिए।", dropped: "नेटवर्क टूट गया। यह एंट्री सेव नहीं हुई, फिर से बोलिए।", wait1: "अभी जुड़ रहा हूँ, एक पल रुकें।",
+    undo: "हटाएँ", err: "कुछ गड़बड़ हुई", promiseCard: "{d} तक देंगे", hideTalk: "बातचीत छिपाएँ",
+    shopT: "आपकी दुकान", shopName: "दुकान का नाम", upi: "पैसे लेने का UPI ID", upiHint: "ग्राहक के हिसाब में दिखेगा। जैसे: name@bank", upiBad: "यह UPI ID नहीं है। ऐसा होता है: name@bank", save: "सेव करें", saved: "सेव हो गया", csv: "स्प्रेडशीट (CSV) डाउनलोड करें", backup: "बैकअप डाउनलोड करें", restore: "बैकअप वापस लाएँ", restored: "खाता वापस आ गया", badFile: "यह Voice Khata का बैकअप नहीं है।", restoreAsk: "अभी की {n} एंट्री हट जाएँगी।", replace: "खाता बदलें",
+    where: "खाता इसी ब्राउज़र में रहता है। फ़ोन बदलने से पहले बैकअप ले लें।", demoNote: "यह बनाई हुई दुकान है, ग्राहक भी बनाए हुए हैं। जो चाहें बदलकर देखें।", reset: "नमूना डेटा रीसेट करें", mine: "अपना खाता शुरू करें", demoOpen: "डेमो दुकान खोलें",
+    tries: ["आज किस से पैसे माँगूँ?", "रमेश का तीन सौ चालीस उधार लिखो", "मोहन ने पाँच सौ दिए", "अनिल ने कहा शुक्रवार को देगा"],
+  },
+};
+const KEY = "vk-screen";
+let ui = localStorage.getItem(KEY) || ((navigator.language || "").startsWith("hi") ? "hi" : "en");
+if (!T[ui]) ui = "en";
+export const screenLang = () => ui;
+export function setScreenLang(l) { ui = T[l] ? l : "en"; localStorage.setItem(KEY, ui); }
+export const t = (key, vars = {}) => (typeof T[ui][key] === "string" ? T[ui][key].replace(/\{(\w+)\}/g, (_, k) => String(vars[k] ?? "")) : T[ui][key]);
+export const niceDate = (d) => new Date(d + "T00:00:00Z").toLocaleDateString(ui === "hi" ? "hi-IN" : "en-IN", { day: "numeric", month: "short", timeZone: "UTC" });
+export function paintText(root = document) {
+  document.documentElement.lang = ui;
+  for (const n of root.querySelectorAll("[data-t]")) n.textContent = t(n.dataset.t);
+  for (const n of root.querySelectorAll("[data-label]")) n.setAttribute("aria-label", t(n.dataset.label));
+  for (const n of root.querySelectorAll("[data-ph]")) n.placeholder = t(n.dataset.ph);
+}

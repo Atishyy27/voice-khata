@@ -42,7 +42,7 @@ export function onlySaidNames(entries: Entry[], intent: Intent, text: string): I
     return key === x.nameKey ? x : { ...x, name: key, nameKey: key };
   };
   if (intent.kind === "add") return { ...intent, entries: onePerAmount(intent.entries?.map(fix) ?? [], text) };
-  if (intent.kind === "query_total") return fix(intent);
+  if (intent.kind === "query_total" || intent.kind === "promise") return fix(intent);
   return intent;
 }
 

@@ -1,71 +1,78 @@
 <!doctype html>
-<html lang="hi">
+<html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#ffffff">
-<link rel="icon" href="data:,">
-<title>Voice Khata</title>
-<link rel="stylesheet" href="style.css">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="A khata you talk to. It writes down udhaar, tells you whom to ask today, and reminds them in their own language.">
+<meta name="theme-color" content="#0b5d45">
+<link rel="icon" href="/icon.svg">
+<title>Voice Khata: say the udhaar, collect the money</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mukta:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="/style.css">
 </head>
-<body>
+<body class="land">
+<header class="bar"><span class="mark">Voice Khata</span><nav><a href="/app">Start my own khata</a></nav></header>
 <main>
-  <header class="top">
-    <h1>Voice Khata</h1>
-    <span class="pill">AI सहायक</span>
-    <button id="langbtn" class="chip" type="button">भाषा बदलें</button>
-  </header>
-
-  <nav class="modes" role="tablist" aria-label="मोड चुनें">
-    <button id="modeKhata" class="mode" type="button" role="tab" aria-selected="true">दुकान खाता</button>
-    <button id="modeKharcha" class="mode" type="button" role="tab" aria-selected="false">घर का खर्चा</button>
-  </nav>
-
-  <div class="page">
-    <section id="summary">
-      <div class="tile"><span>कुल बाकी</span><b id="sumDue">₹0</b></div>
-      <div class="tile"><span>आज उधार</span><b id="sumToday">₹0</b></div>
-      <div class="tile"><span>ग्राहक</span><b id="sumCount">0</b></div>
-    </section>
-
-    <div id="status" role="status" aria-live="polite">...</div>
-
-    <div id="thread"></div>
-
-    <h2 class="section" id="ledgerTitle">खाता</h2>
-    <div id="catBar" hidden></div>
-    <ul id="ledger"></ul>
-
-    <footer class="foot">
-      <p class="sheet" id="sheetBox" hidden><label><input type="checkbox" id="sheetOn"> डेमो शीट में भी लिखें (ये शीट सब देख सकते हैं)</label> <a id="sheetLink" target="_blank" rel="noopener">शीट देखें</a> <span id="sheetMsg"></span></p>
-      <button id="reset" class="link" type="button">डेमो डेटा रीसेट</button>
-    </footer>
-  </div>
-</main>
-
-<div class="composer">
-  <div class="cmp-row">
-    <input id="textIn" type="text" maxlength="300" autocomplete="off" enterkeyhint="send" placeholder="लिखें या बोलें... जैसे: चाय 20, ऑटो 50">
-    <button id="send" class="send" type="button" aria-label="भेजें">
-      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M2 21l21-9L2 3v7l15 2-15 2z"/></svg>
-    </button>
-    <div class="mic-wrap">
-      <div id="timer">0:00</div>
-      <button id="talk" type="button" aria-label="दबाकर बोलें">
-        <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path fill="currentColor" d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-2.08A7 7 0 0 0 19 12h-2z"/></svg>
-      </button>
+  <section class="hero">
+    <div>
+      <h1>Say the udhaar. Collect the money.</h1>
+      <p class="lede">A khata for small shops that you talk to in your own language. It writes down who took what, and tells you whom to ask for money today.</p>
+      <a class="main" href="/app?shop=demo">Open the demo shop</a>
+      <p class="small">No sign-up and no key. The demo shop is made up, so press anything.</p>
     </div>
-  </div>
-  <div id="hint">दबाकर रखें, बोलें, छोड़ें</div>
-</div>
+    <div class="live" aria-label="The demo shop's list for today">
+      <p class="q" lang="hi">“आज किस से पैसे माँगूँ?”</p>
+      <ul class="rows" id="live"></ul>
+      <p class="small">Worked out just now from the demo shop's sample khata.</p>
+    </div>
+  </section>
 
-<div id="toast" role="status"></div>
+  <section class="part">
+    <div><h2>It remembers the exact words</h2>
+      <p>“I never took that” is how udhaar gets lost. Every entry keeps the sentence that made it, with the date.</p></div>
+    <table class="khata"><thead><tr><th scope="col">Date</th><th scope="col">Udhaar</th><th scope="col">Jama</th></tr></thead><tbody id="proof"></tbody></table>
+  </section>
 
-<div id="picker" hidden>
-  <h2>अपनी भाषा चुनें<br><span>Choose your language</span></h2>
-  <div id="langs"></div>
-</div>
+  <section class="part">
+    <div><h2>It asks, so you don’t have to find the words</h2>
+      <p>Pick a customer and hear a polite reminder in one of 11 languages. You send it yourself on WhatsApp, with a link to their full hisaab. Nobody is put on the list again within three days.</p></div>
+    <blockquote lang="kn">ನಮಸ್ಕಾರ Venkatesh Rao. ನೀವು ಅಂಗಡಿಗೆ ₹1,200 ಪಾವತಿಸಬೇಕು. ನಿಮಗೆ ಸಾಧ್ಯವಾದಾಗ ಈ ಹಣವನ್ನು ಪಾವತಿಸಿ. ಧನ್ಯವಾದಗಳು.</blockquote>
+  </section>
 
-<script type="module" src="app.js"></script>
+  <section class="part">
+    <div><h2>The numbers are ours, not the model’s</h2>
+      <p>Sarvam’s speech and language models hear the sentence and speak the answer. Every sum, balance and ranking is ordinary code with tests. If a sentence is unclear, it asks: “Which Ramesh?”</p></div>
+    <div><h2>The khata stays with you</h2>
+      <p>It lives in your browser, not in our database. Download it as a spreadsheet or a backup whenever you like. Words you speak go to the speech service to be understood.</p></div>
+  </section>
+
+  <section class="end"><h2>See whom Gupta Kirana should ask today</h2><a class="main" href="/app?shop=demo">Open the demo shop</a></section>
+</main>
+<footer class="bar"><span>Built on Sarvam for the Year-End Hackathon.</span><a href="https://github.com/Atishyy27/voice-khata/tree/sarvam">Read the code</a></footer>
+<script type="module">
+import { collect } from "/book.mjs";
+import { demoShop } from "/demo.mjs";
+const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+const { entries, meta } = demoShop(today);
+const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; n.textContent = text ?? ""; return n; };
+const money = (n) => "₹" + new Intl.NumberFormat("en-IN").format(n);
+const date = (d) => new Date(d + "T00:00:00Z").toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "UTC" });
+for (const c of collect(entries, Object.fromEntries(meta.map((m) => [m.nameKey, m])), today).ask.slice(0, 4)) {
+  const li = el("li"), row = el("div", "row"), who = el("span", "who");
+  who.append(el("span", "name", c.name), el("span", c.why === "promise_due" ? "why late" : "why", c.why === "promise_due" ? `Promised to pay by ${date(c.promise.date)}` : `Unpaid for ${c.days} days`));
+  row.append(who, el("span", "amt", money(c.balance)));
+  li.append(row);
+  document.getElementById("live").append(li);
+}
+for (const e of entries.filter((x) => x.nameKey === "anil yadav").reverse()) {
+  const tr = el("tr"), first = el("td"), pay = e.direction === "payment", q = el("q", "", e.said);
+  q.lang = "hi";
+  first.append(el("span", "day", date(e.date)), q);
+  tr.append(first, el("td", "num", pay ? "" : money(e.amount)), el("td", "num", pay ? money(e.amount) : ""));
+  document.getElementById("proof").append(tr);
+}
+</script>
 </body>
 </html>

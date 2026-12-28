@@ -20,5 +20,5 @@ export const REMINDER_LANGS = Object.keys(LINES);
 
 export function reminder(name: string, amount: number, lang: unknown): { text: string; lang: string } {
   const code = typeof lang === "string" && Object.hasOwn(LINES, lang) ? lang : "hi-IN";
-  return { text: LINES[code](name, `₹${amount}`), lang: code };
+  return { text: LINES[code](name, "₹" + amount.toLocaleString("en-IN")), lang: code };
 }

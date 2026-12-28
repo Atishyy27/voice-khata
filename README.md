@@ -1,9 +1,11 @@
 # Voice Khata
 
-A credit ledger (khata) that a kirana shopkeeper talks to. Hold one button, say "Ramesh ka 340 udhaar, kal 200 diya tha",
-let go. The khata updates and the phone answers in your language. No typing.
+A khata a kirana shopkeeper talks to, that helps get the money back. Say "Ramesh ka 340 udhaar" and it is written down.
+Ask "aaj kis se paise maangu?" and it names whom to ask today, and why. Pick one, hear a polite reminder in their language,
+and send it on WhatsApp with a link to their full hisaab.
 
-**Try it:** https://khata-bolo.vercel.app (Chrome on Android; on a laptop, hold the space bar). No sign-up, no key.
+**Try it:** https://khata-bolo.vercel.app, then **Open the demo shop**. No sign-up, no key. The demo shop is made up:
+24 customers and 60 days of udhaar. No microphone? Tap one of the example sentences, or type.
 
 Sarvam Year-End Hackathon, track: **Save More Money**. A small shop loses money when udhaar is forgotten, disputed or
 too awkward to ask for. Voice Khata writes it down, keeps the proof, and asks politely.
@@ -11,7 +13,7 @@ too awkward to ask for. Voice Khata writes it down, keeps the proof, and asks po
 ## What existed before, and what is new
 
 Voice Khata started in November 2026 on other speech and language providers, for two earlier events: BolBharat and
-India Runs on Voice. The ledger rules, the chat screen and the household book come from that version.
+India Runs on Voice. The ledger rules and the hold-to-talk turn come from that version.
 
 | New for this hackathon (from 28 Dec 2026) | Where |
 |---|---|
@@ -20,6 +22,10 @@ India Runs on Voice. The ledger rules, the chat screen and the household book co
 | Understanding on **Sarvam 105B**, as JSON | `api/_lib/parse.ts` |
 | Automatic fallback to the earlier providers when Sarvam refuses or drops | `api/_lib/voice.ts` |
 | The exact spoken words kept with every entry, to settle a dispute | `stampWords` in `api/_lib/session.ts` |
+| Whom to ask today, ranked by amount and age, by screen and by voice | `public/book.mjs` |
+| Promises: "Anil ne kaha shukravar ko dega" keeps him off the list until Friday | `runPromise` in `api/_lib/ledger.ts` |
+| A statement link for the customer, with UPI payment for a real shop | `public/s.html` |
+| New screens for phone and laptop, demo shop, spreadsheet, backup and restore | `public/` |
 | A payment reminder spoken in the customer's language, 11 languages | `api/_lib/reminder.ts` |
 | A guard so silence can never become an entry | `SILENCE_RMS` in `api/_lib/sarvam.ts` |
 
@@ -32,19 +38,19 @@ India Runs on Voice. The ledger rules, the chat screen and the household book co
 | नहीं, चार सौ तीस | fixes the entry it just wrote to ₹430 |
 | Ramesh Sharma का total कितना है? | says his balance |
 | अनिल का पाँच सौ उधार, कल दो सौ दिया था | two entries: ₹500 udhaar today, ₹200 paid yesterday |
-| **याद दिलाएँ** on a customer | speaks a polite reminder in that customer's language; you listen, then send the text yourself on WhatsApp |
+| आज किस से पैसे माँगूँ? | names up to three people, a missed promise first, then the most money for the longest time |
+| सीता को सौ का उधार, परसों देगी | writes ₹100 and the promised day from one sentence |
+| **Close the day** | speaks what went out, what came back, and whom to ask first tomorrow |
+| **Hear the reminder** on a customer | speaks a polite reminder in that customer's language; you listen, then send the text yourself on WhatsApp |
 
 The app never messages a customer on its own.
 
-## Two books, one chat
+## How it decides whom to ask
 
-The screen is a chat: speak (hold the mic) or type, and each turn shows what was heard, the reply, and cards for the
-entries it wrote.
-
-- **दुकान खाता** (default, BolBharat PS2): customer udhaar and jama, as above.
-- **घर का खर्चा**: household spending for whoever runs the house. "chai 20, auto 50, sabzi 120" adds three expenses with
-  categories; "Rahul ke saath dinner 1200, aadha mera" adds a split (your share ₹600, Rahul owes ₹600);
-  "aaj kitna kharcha hua", "is mahine khane pe kitna" answer from the same records.
+Payments clear the oldest udhaar first, so the age shown is the age of money still unpaid. Someone is on today's list if a
+promised day has come, or if their udhaar is 15 days old or more. The list is ordered by rupees times days unpaid. Nobody
+comes back to the list within 3 days of being asked. The page and the voice use the same file, `public/book.mjs`, so they
+cannot give different answers.
 
 ## How it works
 
@@ -86,20 +92,24 @@ Small checks with synthetic speech, on 28 Dec 2026. Not field data: real shops a
 | Silence | no words, no entry |
 | Final words after release | 96 to 110 ms |
 | Sarvam 105B reading a turn | 334 to 580 ms |
+| 17 typed sentences (4 languages), right kind and right promised day | 17 of 17 |
+| The same 4-turn "which Ramesh?" conversation, exact balances | 6 of 6 |
 
-Reproduce with `npx tsx --env-file=.env.local scripts/sarvam-probe.ts`. Unit tests and types run on every push.
+Reproduce with `scripts/sarvam-probe.ts`, `scripts/collect-check.ts` and `scripts/chat-check.mjs`. Unit tests and types run on every push.
 
 ## Limits
 
 - Hindi, English and Kannada have been run with speech. Other languages have replies that native speakers have not reviewed.
 - The reminder lines are machine-written and were checked by translating them back, not by native speakers.
-- The khata lives in one browser. Clearing its data clears the khata.
+- The khata lives in one browser and does not sync between devices. Clearing the browser clears it, so the app offers a backup.
+- A statement link is not signed. It shows what the shop sent, and says to ask the shop if something looks wrong.
+- The app does not know whether a WhatsApp message was really sent. Tapping Send counts as asked.
 
 ## Privacy
 
 The khata is stored on the phone. The server holds it in memory while the page is open. Speech, words and customer names
-go to Sarvam, or to the fallback providers if Sarvam fails. The page says it is an AI before it starts working. A public
-demo Google Sheet can be switched on; it is off by default and the page says it is public. Keys stay on the server.
+go to Sarvam, or to the fallback providers if Sarvam fails. It says it is an AI in its first reply. A statement
+travels inside its link, after the `#`, and is not stored on a server. Keys stay on the server.
 
 ## Run it
 

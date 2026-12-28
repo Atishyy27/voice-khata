@@ -1,3 +1,4 @@
+import { collect, daysBetween, promiseDate, totals, type MetaMap } from "../../public/book.mjs";
 import { extractAmount } from "./numbers";
 import type { Customer, Entry, Intent, ParsedEntry, SessionState, TurnResult, Op, Reply } from "./types";
 
@@ -5,6 +6,7 @@ export interface Ctx {
   today: string;
   now: string;
   newId: () => string;
+  meta?: MetaMap; // when each customer was last asked, and what they promised
 }
 
 export function normKey(s: string): string {
@@ -183,7 +185,16 @@ function runAdd(state: SessionState, intent: Intent, ctx: Ctx, forced?: Customer
     })),
   };
   const ops: Op[] = made.map((entry) => ({ op: "add", entry }));
-  return { ops, reply, state: { entries, lastIds: made.map((e) => e.id) } };
+  // "Sita ko 100 udhaar, parso degi": the entry and the promised day come from one sentence.
+  const day = promiseDate(ctx.today, intent.due);
+  const who = made[0].nameKey;
+  const promised = day && made.every((e) => e.nameKey === who && e.direction === "credit") && balance(entries, who) > 0;
+  return {
+    ops,
+    reply,
+    state: { entries, lastIds: made.map((e) => e.id) },
+    ...(promised ? { promise: { nameKey: who, date: day, on: ctx.today } } : {}),
+  };
 }
 
 function runCorrect(state: SessionState, intent: Intent): TurnResult {
@@ -244,6 +255,38 @@ function runTotal(state: SessionState, intent: Intent, forced?: Customer): TurnR
     ops: [],
     reply: { key: "total", name: r.c.name, balance: balance(state.entries, r.c.nameKey) },
     state: withState(state, { pending: undefined }),
+  };
+}
+
+const ASK_ALOUD = 3;
+
+function runCollect(state: SessionState, ctx: Ctx): TurnResult {
+  const items = collect(state.entries, ctx.meta ?? {}, ctx.today).ask.slice(0, ASK_ALOUD)
+    .map((c) => ({ name: c.name, amount: c.balance, days: c.days, promised: c.why === "promise_due" }));
+  return { ops: [], reply: { key: "collect", items }, state: withState(state, { pending: undefined }) };
+}
+
+function runClose(state: SessionState, ctx: Ctx): TurnResult {
+  const t = totals(state.entries, ctx.meta ?? {}, ctx.today);
+  const first = collect(state.entries, ctx.meta ?? {}, dateFromOffset(ctx.today, 1)).ask[0]?.name;
+  return { ops: [], reply: { key: "closed", given: t.given, got: t.got, due: t.due, first }, state: withState(state, { pending: undefined }) };
+}
+
+function runPromise(state: SessionState, intent: Intent, ctx: Ctx, forced?: Customer): TurnResult {
+  const spoken = intent.nameKey || intent.name || "";
+  const date = promiseDate(ctx.today, intent.due);
+  if (!normKey(spoken) || !date) return again(state);
+  const r = resolve(state.entries, spoken, forced);
+  if (r.kind === "many") return ask(state, intent, r.cs);
+  if (r.kind === "none") return { ops: [], reply: { key: "unknown", name: intent.name || spoken }, state: withState(state, { pending: undefined }) };
+  const due = balance(state.entries, r.c.nameKey);
+  const cleared = withState(state, { pending: undefined });
+  if (due <= 0) return { ops: [], reply: { key: "total", name: r.c.name, balance: due }, state: cleared };
+  return {
+    ops: [],
+    promise: { nameKey: r.c.nameKey, date, on: ctx.today },
+    reply: { key: "promised", name: r.c.name, amount: due, days: daysBetween(ctx.today, date) },
+    state: cleared,
   };
 }
 
@@ -329,6 +372,12 @@ export function applyIntent(state: SessionState, intent: Intent, ctx: Ctx): Turn
       return runRemoveLast(state);
     case "query_total":
       return runTotal(state, intent);
+    case "query_collect":
+      return runCollect(state, ctx);
+    case "close_day":
+      return runClose(state, ctx);
+    case "promise":
+      return runPromise(state, intent, ctx);
     case "query_today": {
       const { amount, count } = todayCredit(state.entries, ctx.today);
       return { ops: [], reply: { key: "today", amount, count }, state: withState(state, { pending: undefined }) };
@@ -352,6 +401,7 @@ export function applyIntent(state: SessionState, intent: Intent, ctx: Ctx): Turn
       const p = pending.intent;
       if (p.kind === "add") return runAdd(cleared, p, ctx, pick);
       if (p.kind === "query_total") return runTotal(cleared, p, pick);
+      if (p.kind === "promise") return runPromise(cleared, p, ctx, pick);
       return help(cleared);
     }
     default:

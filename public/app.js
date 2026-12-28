@@ -1,5 +1,18 @@
-import { allEntries, applyOps, resetDemo } from "./store.js";
+import { readBackup, toCsv, validUpi } from "./book.mjs";
+import { DEMO_SHOP } from "./demo.mjs";
+import { niceDate, paintText, screenLang, setScreenLang, t } from "./i18n.js";
 import { createPlayer } from "./player.js";
+import { allEntries, allMeta, applyOps, patchMeta, replaceAll, resetDemo, todayIST, useShop } from "./store.js";
+import { createViews, el, money } from "./views.js";
+
+// The demo shop opens with ?shop=demo; anything else is the shopkeeper's own khata.
+const isDemo = new URLSearchParams(location.search).get("shop") === "demo";
+useShop(isDemo);
+const SHOP_KEY = "vk-shop";
+function shop() {
+  if (isDemo) return DEMO_SHOP;
+  try { return JSON.parse(localStorage.getItem(SHOP_KEY)) || {}; } catch { return {}; }
+}
 
 // [code, native name, tier]. Tiers: native, beta, exp (picker groups below).
 const LANGS = [
@@ -14,51 +27,23 @@ const LANGS = [
   ["doi-IN", "डोगरी", "exp"], ["mni-IN", "মৈতৈলোন্", "exp"], ["sa-IN", "संस्कृतम्", "exp"],
   ["brx-IN", "बड़ो", "exp"],
 ];
-const TIERS = [
-  ["native", "भाषाएँ", ""],
-  ["beta", "Beta · बहन-भाषा की आवाज़", "अनुवाद मशीन से, जाँच बाकी"],
-  ["exp", "Experimental", ""],
-];
-const TIER_TAG = { beta: "Beta", exp: "Exp" };
-
-const MODES = ["khata", "kharcha"];
-const MODE_KEY = "vk-mode";
-const TILE_LABELS = {
-  khata: ["कुल बाकी", "आज उधार", "ग्राहक"],
-  kharcha: ["आज खर्चा", "इस महीने", "सबसे ज़्यादा"],
-};
-const CAT_LABEL = {
-  khana: "खाना", rashan: "राशन", "doodh-sabzi": "दूध-सब्ज़ी", ghar: "घर", "bijli-paani": "बिजली-पानी",
-  "phone-recharge": "फ़ोन रिचार्ज", safar: "सफ़र", dawai: "दवाई", padhai: "पढ़ाई", kapde: "कपड़े",
-  tyohar: "त्योहार", "udhaar-diya": "उधार दिया", other: "अन्य",
-};
-const catLabel = (c) => CAT_LABEL[c] || CAT_LABEL.other;
+const TIERS = [["native", ""], ["beta", "beta"], ["exp", "exp"]];
 
 const LANG_KEY = "vk-lang";
-const SHEET_KEY = "vk-sheet";
 const greetedKey = () => "vk-greeted-" + lang; // per language: the AI disclosure is owed again in a new language
 const TAIL_MS = 150; // keep sending briefly after release so the last syllable is not cut
 const LOG_MAX = 50;
 const MAX_TURNS = 30;
 const TEXT_MAX = 300;
 const $ = (id) => document.getElementById(id);
-const rupee = new Intl.NumberFormat("en-IN");
-const money = (n) => (n < 0 ? "-" : "") + "₹" + rupee.format(Math.abs(n));
 const two = (n) => String(n).padStart(2, "0");
-const todayIST = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
 const nativeName = (code) => LANGS.find(([c]) => c === code)[1];
-const shortDate = (d) => d.slice(8, 10) + "/" + d.slice(5, 7);
-const initials = (name) => name.trim().split(/\s+/).slice(0, 2).map((w) => Array.from(w)[0]).join("").toUpperCase();
 const splitWords = (text) => String(text || "").split(/\s+/).filter(Boolean);
 const fmtHold = (ms) => { const s = Math.floor(ms / 1000); return Math.floor(s / 60) + ":" + two(s % 60); };
 const langFromHash = () => { const h = location.hash.slice(1); return LANGS.some(([c]) => c === h) ? h : null; };
 
 const savedLang = localStorage.getItem(LANG_KEY);
-let lang = langFromHash() || (LANGS.some(([c]) => c === savedLang) ? savedLang : null);
-let sheetOn = localStorage.getItem(SHEET_KEY) === "1";
-const savedMode = localStorage.getItem(MODE_KEY);
-let mode = MODES.includes(savedMode) ? savedMode : "khata";
-
+let lang = langFromHash() || (LANGS.some(([c]) => c === savedLang) ? savedLang : "hi-IN");
 const talk = $("talk");
 
 let ws = null;
@@ -96,27 +81,28 @@ let shownWords = [];
 let queue = [];
 let turn = null; // latest chat turn: { root, user, bot, reply, badge, cards, typed }
 const logQueue = [];
-const expanded = new Set();
+let remindKey = null; // whose reminder is being spoken
+const views = createViews({ shop, onRemind, onClose, onAsked: (nameKey) => send({ t: "asked", nameKey }), toast });
 
 function setStatus(text, kind = "") {
   const s = $("status");
   s.textContent = text;
   s.className = kind;
 }
-const setIdle = () => setStatus("तैयार: बटन दबाकर बोलें");
+const setIdle = () => setStatus(t("ready"));
 
 function toast(text) {
-  const t = $("toast");
-  t.textContent = text;
-  t.classList.add("show");
+  const n = $("toast");
+  n.textContent = text;
+  n.classList.add("show");
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => t.classList.remove("show"), 2500);
+  toastTimer = setTimeout(() => n.classList.remove("show"), 2500);
 }
 
 function setTalking(on) {
   talking = on;
   talk.classList.toggle("on", on);
-  talk.setAttribute("aria-label", on ? "बोलिए..." : "दबाकर बोलें");
+  talk.setAttribute("aria-label", t(on ? "listen" : "mic"));
 }
 
 function startMeter() {
@@ -157,22 +143,16 @@ function flushLog() {
   while (logQueue.length && ws && ws.readyState === WebSocket.OPEN) send(logQueue.shift());
 }
 
-function el(tag, cls, text) {
-  const n = document.createElement(tag);
-  if (cls) n.className = cls;
-  if (text !== undefined) n.textContent = text;
-  return n;
-}
-
 // ---- Chat thread ----
 
 function cur() { return turn || newTurn(false); }
 function box() { return cur().user; } // the pending user bubble's text span (#heard)
-function scrollThread() { const t = $("thread"); t.scrollTop = t.scrollHeight; }
+function scrollThread() { const box = $("thread"); box.scrollTop = box.scrollHeight; }
 
 // Starts a turn: a user bubble (#heard holds the live or final words) and an assistant bubble
 // (#reply holds the reply text, #badge the latency chip). Ids move to the newest turn.
 function newTurn(typed, text = "") {
+  document.body.classList.add("talking");
   const thread = $("thread");
   if (turn) {
     turn.user.removeAttribute("id");
@@ -207,14 +187,12 @@ function newTurn(typed, text = "") {
   return turn;
 }
 
-const DROPPED_TEXT = "नेटवर्क टूट गया। यह एंट्री अभी सेव नहीं हुई, फिर से बोलिए।";
-
 function showDropped() {
-  const t = cur();
-  if (t.reply.textContent === "-") t.bot.hidden = true;
-  const line = el("div", "netline", DROPPED_TEXT);
+  const now = cur();
+  if (now.reply.textContent === "-") now.bot.hidden = true;
+  const line = el("div", "netline", t("dropped"));
   line.setAttribute("role", "alert");
-  t.root.append(line);
+  now.root.append(line);
   scrollThread();
 }
 
@@ -276,27 +254,15 @@ function onHeard(text) {
   if (!shownWords.length) box().textContent = "-";
 }
 
-// One card per entry a turn created or changed. Khata: name, amount, udhaar or jama.
-// Household: item, amount, category.
+// One card per entry a turn created or changed.
 function entryCard(e) {
   const card = el("div", "kcard");
   card.dataset.id = e.id;
-  if (e.book === "kharcha") {
-    card.append(el("span", "kc-main", e.item || ""), el("span", "kc-amt", money(e.amount)), el("span", "kchip", catLabel(e.category)));
-  } else {
-    const credit = e.direction !== "payment";
-    card.append(
-      el("span", "kc-main", e.name || ""),
-      el("span", "kc-amt", money(e.amount)),
-      el("span", credit ? "kchip cr" : "kchip pm", credit ? "उधार" : "जमा"),
-    );
-  }
-  if (e.said) card.append(el("div", "said", "“" + e.said + "”"));
-  const undo = el("button", "kundo", "हटाएँ");
+  const undo = el("button", "kundo", t("undo"));
   undo.type = "button";
-  undo.setAttribute("aria-label", "यह एंट्री हटाएँ");
+  undo.setAttribute("aria-label", `${t("undo")}: ${e.name} ${money(e.amount)}`);
   undo.onclick = () => undoEntry(e.id);
-  card.append(undo);
+  card.append(el("span", "kc-main", e.name), el("span", "kc-kind", t(e.direction === "payment" ? "jama" : "udhaar")), el("span", "kc-amt", money(e.amount)), undo);
   return card;
 }
 
@@ -314,7 +280,7 @@ async function undoEntry(id) {
   await applyOps([{ op: "remove", id }]);
   markRemoved(id);
   send({ t: "undo", id });
-  await render();
+  await views.refresh();
 }
 
 // ---- Socket ----
@@ -332,10 +298,10 @@ function connect() {
   sock.onopen = async () => {
     openedAt = performance.now();
     readyTimer = setTimeout(
-      () => setStatus("सर्वर से जवाब नहीं आया। नेटवर्क जाँचें, फिर पेज दोबारा खोलें।", "err"), 8000);
-    const entries = await allEntries();
+      () => setStatus(t("noServer"), "err"), 8000);
+    const [entries, meta] = await Promise.all([allEntries(), allMeta()]);
     if (sock === ws && sock.readyState === WebSocket.OPEN) {
-      sock.send(JSON.stringify({ t: "hello", lang, entries, greeted: sessionStorage.getItem(greetedKey()) === "1", sheet: sheetOn, mode }));
+      sock.send(JSON.stringify({ t: "hello", lang, entries, meta, greeted: sessionStorage.getItem(greetedKey()) === "1" }));
       log("ws_open");
     }
   };
@@ -356,7 +322,7 @@ function connect() {
     stopMeter();
     talk.classList.remove("busy");
     clearTimeout(readyTimer);
-    setStatus("दोबारा जुड़ रहा हूँ...", "warn");
+    setStatus(t("retry"), "warn");
     retryTimer = setTimeout(() => {
       attempts++;
       log("reconnect", { attempt: attempts });
@@ -396,24 +362,25 @@ function onMessage(ev) {
       clearTimeout(turnTimer);
       pendingText = "";
       clearTimeout(pendingTimer);
-      const t = cur();
-      t.user.classList.remove("live");
-      if (t.typed) t.typed = false; // a typed turn already shows its own text
+      const now = cur();
+      now.user.classList.remove("live");
+      if (now.typed) now.typed = false; // a typed turn already shows its own text
       else onHeard(m.text);
-      t.reply.textContent = "-";
-      t.bot.hidden = false;
+      now.reply.textContent = "-";
+      now.bot.hidden = false;
       break;
     }
     case "ops": {
-      const t = cur();
+      const now = cur();
       applyOps(m.ops).then(async () => {
-        render();
+        let about = null;
         const byId = new Map((await allEntries()).map((e) => [e.id, e]));
         for (const op of m.ops || []) {
           if (op.op === "remove") { markRemoved(op.id); continue; }
           const e = op.op === "add" ? op.entry : byId.get(op.id);
-          if (e) t.cards.append(entryCard(e));
+          if (e) { now.cards.append(entryCard(e)); about = e.nameKey; }
         }
+        views.spokeOf(about);
         scrollThread();
       });
       break;
@@ -421,13 +388,13 @@ function onMessage(ev) {
     case "say": {
       inFlight = false;
       clearTimeout(turnTimer);
-      const t = cur();
+      const now = cur();
       talk.classList.remove("busy");
       accepting = true;
       clearTimeout(idleTimer);
-      t.reply.textContent = m.text || "-";
-      t.bot.hidden = false;
-      if (!talking) setStatus("बोल रहा हूँ", "speak");
+      now.reply.textContent = m.text || "-";
+      now.bot.hidden = false;
+      if (!talking) setStatus(t("speak"), "speak");
       scrollThread();
       break;
     }
@@ -443,26 +410,21 @@ function onMessage(ev) {
         idleTimer = setTimeout(() => { if (!talking) setIdle(); }, wait);
       }
       break;
-    case "reminder": {
-      const a = el("a", "wa", "WhatsApp पर भेजें");
-      a.href = "https://wa.me/?text=" + encodeURIComponent(m.text);
-      a.target = "_blank";
-      a.rel = "noopener";
-      cur().cards.append(a);
+    case "reminder":
+      document.body.classList.remove("talking"); // the message is now on the customer page, next to Send
+      views.heardReminder(remindKey, m.text);
+      break;
+    case "promise": {
+      const now = cur();
+      patchMeta(m.nameKey, { promise: m.promise }).then(() => views.spokeOf(m.nameKey));
+      now.cards.append(el("div", "kcard", t("promiseCard", { d: niceDate(m.promise.date) })));
       scrollThread();
       break;
     }
-    case "sheet_url":
-      $("sheetLink").href = m.url;
-      $("sheetBox").hidden = false;
-      break;
-    case "sheet_saved":
-      toast(m.ok ? "शीट में लिखा" : "शीट में नहीं लिख पाए");
-      break;
     case "error": {
       inFlight = false;
       clearTimeout(turnTimer);
-      const msg = m.message || "कुछ गड़बड़ हुई";
+      const msg = m.message || t("err");
       talk.classList.remove("busy");
       clearTimeout(idleTimer);
       setStatus(msg, "err");
@@ -495,7 +457,7 @@ function initCtx() {
   if (!ctx) {
     ctx = new (window.AudioContext || window.webkitAudioContext)();
     player = createPlayer(ctx);
-    player.onFirstAudio(() => { if (!talking) setStatus("बोल रहा हूँ", "speak"); });
+    player.onFirstAudio(() => { if (!talking) setStatus(t("speak"), "speak"); });
   }
   if (ctx.state === "suspended") ctx.resume();
 }
@@ -532,7 +494,7 @@ async function press() {
   } catch (e) {
     held = false;
     log("mic_error", { code: e.name || "unknown" });
-    setStatus("माइक की अनुमति दें, फिर दोबारा दबाएँ", "err");
+    setStatus(t("allowMic"), "err");
     return;
   }
   if (!held) return;
@@ -544,7 +506,7 @@ async function press() {
   sending = true;
   setTalking(true);
   startMeter();
-  setStatus("सुन रहा हूँ", "listen");
+  setStatus(t("listen"), "listen");
 }
 
 function release() {
@@ -557,7 +519,7 @@ function release() {
   $("timer").textContent = fmtHold(holdMs);
   talk.classList.add("busy");
   log("release", { holdMs });
-  setStatus("सोच रहा हूँ", "think");
+  setStatus(t("think"), "think");
   tailTimer = setTimeout(() => {
     tailTimer = 0;
     sending = false;
@@ -572,8 +534,8 @@ function watchTurn() {
   turnTimer = setTimeout(() => {
     inFlight = false; // the timeout below already tells the user to speak again
     talk.classList.remove("busy");
-    setStatus("नेटवर्क धीमा है, फिर से बोलें", "warn");
-    toast("नेटवर्क धीमा है, फिर से बोलें");
+    setStatus(t("slow"), "warn");
+    toast(t("slow"));
     log("turn_timeout");
     connect();
   }, 8000);
@@ -581,11 +543,11 @@ function watchTurn() {
 
 // ---- Typed input ----
 
-function sendText() {
-  const text = $("textIn").value.trim().slice(0, TEXT_MAX);
+function sendText(given) {
+  const text = (given || $("textIn").value).trim().slice(0, TEXT_MAX);
   if (!text) return;
   if (!ready || !ws || ws.readyState !== WebSocket.OPEN) {
-    toast("अभी जुड़ रहा हूँ, एक पल रुकें");
+    toast(t("wait1"));
     return;
   }
   $("textIn").value = "";
@@ -609,231 +571,110 @@ function sendText() {
     connect();
   }, 5000);
   talk.classList.add("busy");
-  setStatus("सोच रहा हूँ", "think");
+  setStatus(t("think"), "think");
 }
 
-// ---- Ledger, summary, modes ----
+// ---- Actions from the khata: hear a reminder, close the day ----
 
-function paintMode() {
-  const kharcha = mode === "kharcha";
-  $("modeKhata").setAttribute("aria-selected", String(!kharcha));
-  $("modeKharcha").setAttribute("aria-selected", String(kharcha));
-  document.querySelectorAll("#summary .tile span").forEach((s, i) => { s.textContent = TILE_LABELS[mode][i]; });
-  $("summary").classList.toggle("kharcha", kharcha);
-  $("ledgerTitle").textContent = kharcha ? "इस महीने का खर्चा" : "खाता";
-  $("catBar").hidden = !kharcha;
+function serverTurn(words, msg) {
+  if (!ready || !ws || ws.readyState !== WebSocket.OPEN || talking) return toast(t("wait1"));
+  initCtx();
+  accepting = false;
+  if (player) player.stop();
+  clearTimeout(idleTimer);
+  newTurn(true, words);
+  setStatus(t("think"), "think");
+  send(msg);
+}
+function onRemind(c, code) {
+  remindKey = c.key;
+  serverTurn(t("remindTitle") + ": " + c.name, { t: "remind", nameKey: c.key, lang: code });
+}
+function onClose() {
+  serverTurn(t("closeDay"), { t: "close" });
 }
 
-function setMode(m) {
-  if (m === mode) return;
-  mode = m;
-  localStorage.setItem(MODE_KEY, m);
-  paintMode();
-  send({ t: "mode", mode: m });
-  render();
-}
-
-function render() {
-  return mode === "kharcha" ? renderKharcha() : renderKhata();
-}
-
-async function renderKhata() {
-  const entries = await allEntries("khata");
-  const byKey = new Map();
-  for (const e of entries) {
-    let c = byKey.get(e.nameKey);
-    if (!c) byKey.set(e.nameKey, (c = { key: e.nameKey, name: e.name, balance: 0, last: "", list: [] }));
-    c.balance += e.direction === "payment" ? -e.amount : e.amount;
-    c.list.push(e);
-    if (e.at > c.last) { c.last = e.at; c.name = e.name; }
-  }
-
-  const today = todayIST();
-  let due = 0;
-  let todaySum = 0;
-  for (const c of byKey.values()) if (c.balance > 0) due += c.balance;
-  for (const e of entries) if (e.direction !== "payment" && e.date === today) todaySum += e.amount;
-  $("sumDue").textContent = money(due);
-  $("sumToday").textContent = money(todaySum);
-  $("sumCount").textContent = String(byKey.size);
-
-  const ul = $("ledger");
-  ul.textContent = "";
-  for (const c of [...byKey.values()].sort((a, b) => (a.last < b.last ? 1 : -1))) {
-    const sorted = c.list.sort((a, b) => (a.at < b.at ? 1 : -1));
-    const withNote = sorted.find((e) => e.note);
-    const meta = [shortDate(sorted[0].date), withNote ? withNote.note : ""].filter(Boolean).join(" · ");
-    const bal = c.balance;
-
-    const li = el("li");
-    const row = el("button", "row");
-    row.type = "button";
-    const who = el("span", "who");
-    who.append(el("span", "name", c.name), el("span", "meta", meta));
-    row.append(
-      el("span", "avatar", initials(c.name)),
-      who,
-      el("span", "amt " + (bal > 0 ? "due" : bal < 0 ? "adv" : "zero"),
-        bal < 0 ? money(-bal) + " जमा ज़्यादा" : money(bal)),
-    );
-    row.setAttribute("aria-expanded", expanded.has(c.key));
-
-    const detail = el("div", "entries");
-    detail.hidden = !expanded.has(c.key);
-    for (const e of sorted) {
-      const d = el("div");
-      const credit = e.direction !== "payment";
-      d.append(
-        el("span", "", shortDate(e.date)),
-        el("span", credit ? "cr" : "pm", money(e.amount)),
-        el("span", credit ? "cr" : "pm", credit ? "उधार" : "जमा"),
-      );
-      if (e.note) d.append(el("div", "note", e.note));
-      if (e.said) d.append(el("div", "note said", "“" + e.said + "”"));
-      detail.append(d);
-    }
-    if (bal > 0) detail.append(remindRow(c));
-    row.onclick = () => {
-      const open = detail.hidden;
-      detail.hidden = !open;
-      row.setAttribute("aria-expanded", open);
-      if (open) expanded.add(c.key); else expanded.delete(c.key);
-    };
-    li.append(row, detail);
-    ul.append(li);
-  }
-}
-
-// Hear a reminder in the customer's language, then send it yourself on WhatsApp.
-const REMIND_LANGS = [
-  ["hi-IN", "हिन्दी"], ["en-IN", "English"], ["bn-IN", "বাংলা"], ["gu-IN", "ગુજરાતી"], ["kn-IN", "ಕನ್ನಡ"], ["ml-IN", "മലയാളം"],
-  ["mr-IN", "मराठी"], ["or-IN", "ଓଡ଼ିଆ"], ["pa-IN", "ਪੰਜਾਬੀ"], ["ta-IN", "தமிழ்"], ["te-IN", "తెలుగు"],
-];
-
-function remindRow(c) {
-  const store = "remind:" + c.key;
-  const row = el("div", "remind");
-  const pick = el("select");
-  pick.setAttribute("aria-label", "ग्राहक की भाषा");
-  for (const [code, name] of REMIND_LANGS) {
-    const o = el("option", "", name);
-    o.value = code;
-    pick.append(o);
-  }
-  pick.value = localStorage.getItem(store) || (REMIND_LANGS.some(([code]) => code === lang) ? lang : "hi-IN");
-  pick.onchange = () => localStorage.setItem(store, pick.value);
-  const go = el("button", "", "याद दिलाएँ");
-  go.type = "button";
-  go.onclick = () => {
-    if (!ready || !ws || ws.readyState !== WebSocket.OPEN || talking) return toast("एक पल रुकें");
-    initCtx();
-    accepting = false;
-    if (player) player.stop();
-    clearTimeout(idleTimer);
-    newTurn(true, "याद दिलाएँ: " + c.name);
-    setStatus("सोच रहा हूँ", "think");
-    send({ t: "remind", nameKey: c.key, lang: pick.value });
-  };
-  row.append(pick, go);
-  return row;
-}
-
-async function renderKharcha() {
-  const entries = await allEntries("kharcha");
-  const today = todayIST();
-  const month = today.slice(0, 7);
-  let todaySum = 0;
-  let monthSum = 0;
-  const monthList = [];
-  const byCat = new Map();
-  for (const e of entries) {
-    if (e.date === today) todaySum += e.amount;
-    if (!e.date.startsWith(month)) continue;
-    monthList.push(e);
-    monthSum += e.amount;
-    const k = e.category || "other";
-    byCat.set(k, (byCat.get(k) || 0) + e.amount);
-  }
-  const cats = [...byCat].sort((a, b) => b[1] - a[1]);
-  $("sumDue").textContent = money(todaySum);
-  $("sumToday").textContent = money(monthSum);
-  $("sumCount").textContent = cats.length ? catLabel(cats[0][0]) + " " + money(cats[0][1]) : "-";
-
-  const bar = $("catBar");
-  bar.textContent = "";
-  const top = cats.slice(0, 5);
-  const max = top.length ? top[0][1] : 1;
-  for (const [k, v] of top) {
-    const fill = el("i");
-    fill.style.width = Math.max(4, Math.round((v / max) * 100)) + "%";
-    const track = el("span", "cbar");
-    track.append(fill);
-    const row = el("div", "crow");
-    row.append(el("span", "clabel", catLabel(k)), track, el("span", "camt", money(v)));
-    bar.append(row);
-  }
-
-  const ul = $("ledger");
-  ul.textContent = "";
-  if (!monthList.length) {
-    ul.append(el("li", "empty", "इस महीने अभी कोई खर्चा नहीं"));
-    return;
-  }
-  monthList.sort((a, b) => (a.date === b.date ? (a.at < b.at ? 1 : -1) : (a.date < b.date ? 1 : -1)));
-  let day = null;
-  let block = null;
-  for (const e of monthList) {
-    if (e.date !== day) {
-      day = e.date;
-      block = el("li", "dayblock");
-      block.append(el("div", "dayhead", shortDate(e.date)));
-      ul.append(block);
-    }
-    const row = el("div", "krow");
-    row.append(el("span", "kitem", e.item || ""), el("span", "kchip", catLabel(e.category)), el("span", "kamt", money(e.amount)));
-    if (e.note) row.append(el("div", "knote", e.note));
-    if (e.split && e.split.with) row.append(el("div", "ksplit", "आधा: " + e.split.with));
-    block.append(row);
-  }
-}
-
-// ---- Language picker ----
-
-function showPicker(reason) {
-  $("picker").hidden = false;
-  log("picker_shown", { reason });
-}
+// ---- Languages: speech and screen text ----
 
 function pickLang(code) {
   const changed = code !== lang;
   lang = code;
   localStorage.setItem(LANG_KEY, code);
-  history.replaceState(null, "", "#" + code);
-  $("picker").hidden = true;
   $("langbtn").textContent = nativeName(code);
+  $("langbtn").lang = code;
+  for (const b of document.querySelectorAll("#langs button")) b.setAttribute("aria-pressed", String(b.lang === code));
   if (changed || !ws) connect();
 }
 
-const langBox = $("langs");
-for (const [tier, title, note] of TIERS) {
-  const group = el("section", "lgroup");
-  group.append(el("h3", "ghead", title));
-  if (note) group.append(el("p", "gnote", note));
-  const grid = el("div", "lgrid");
-  for (const [code, label, t] of LANGS) {
-    if (t !== tier) continue;
-    const b = el("button", t);
-    b.type = "button";
-    b.lang = code;
-    b.append(el("span", "", label));
-    if (TIER_TAG[t]) b.append(el("span", "tag", TIER_TAG[t]));
-    b.onclick = () => { initCtx(); log("lang_pick", { lang: code }); pickLang(code); };
-    grid.append(b);
+function buildPicker() {
+  $("langs").textContent = "";
+  for (const [tier, note] of TIERS) {
+    if (note) $("langs").append(el("h3", "", t(note)));
+    const grid = el("div", "lgrid");
+    for (const [code, label, tr] of LANGS) {
+      if (tr !== tier) continue;
+      const b = el("button", "", label);
+      b.type = "button";
+      b.lang = code;
+      b.setAttribute("aria-pressed", String(code === lang));
+      b.onclick = () => { initCtx(); log("lang_pick", { lang: code }); pickLang(code); $("picker").close(); };
+      grid.append(b);
+    }
+    $("langs").append(grid);
   }
-  group.append(grid);
-  langBox.append(group);
+  for (const b of $("screens").children) b.setAttribute("aria-pressed", String(b.dataset.screen === screenLang()));
 }
-$("langbtn").onclick = () => showPicker("tap");
+$("langbtn").onclick = () => { $("picker").showModal(); log("picker_shown", { reason: "tap" }); };
+for (const b of $("screens").children) b.onclick = () => { setScreenLang(b.dataset.screen); paintAll(); };
+
+// ---- Shop sheet: name, UPI, exports, backup ----
+
+const save = (name, type, text) => {
+  const a = el("a");
+  a.href = URL.createObjectURL(new Blob([text], { type }));
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+};
+$("shopbtn").onclick = () => {
+  $("fName").value = shop().name || "";
+  $("fUpi").value = shop().upi || "";
+  $("restoreAsk").hidden = true;
+  upiState(true);
+  $("shop").showModal();
+};
+function upiState(ok) {
+  $("fUpi").setAttribute("aria-invalid", String(!ok));
+  $("upiHint").textContent = t(ok ? "upiHint" : "upiBad");
+  $("upiHint").classList.toggle("bad", !ok);
+}
+$("shopForm").onsubmit = (e) => {
+  e.preventDefault();
+  const upi = $("fUpi").value.trim();
+  if (upi && !validUpi(upi)) { upiState(false); $("fUpi").focus(); return; }
+  upiState(true);
+  localStorage.setItem(SHOP_KEY, JSON.stringify({ name: $("fName").value.trim(), upi }));
+  toast(t("saved"));
+  $("shop").close();
+  paintAll();
+};
+$("csv").onclick = async () => save(`khata-${todayIST()}.csv`, "text/csv", "\ufeff" + toCsv(await allEntries()));
+$("backup").onclick = async () =>
+  save(`khata-backup-${todayIST()}.json`, "application/json", JSON.stringify({ app: "voice-khata", on: todayIST(), entries: await allEntries(), meta: await allMeta() }));
+$("restore").onclick = () => $("file").click();
+$("file").onchange = async () => {
+  const file = $("file").files[0];
+  $("file").value = "";
+  if (!file) return;
+  const data = readBackup(await file.text());
+  if (!data) return toast(t("badFile"));
+  const put = async () => { await replaceAll(data); $("shop").close(); toast(t("restored")); await views.show(null); connect(); };
+  const have = (await allEntries()).length;
+  if (!have) return put();
+  $("restoreAsk").hidden = false;
+  $("restoreAsk").querySelector("p").textContent = t("restoreAsk", { n: have });
+  $("restoreAsk").querySelector("button").onclick = put;
+};
 
 // ---- Input wiring ----
 
@@ -852,18 +693,16 @@ $("textIn").addEventListener("keydown", (e) => {
     sendText();
   }
 });
-$("send").onclick = sendText;
-
-$("modeKhata").onclick = () => setMode("khata");
-$("modeKharcha").onclick = () => setMode("kharcha");
+$("send").onclick = () => sendText();
+$("hideTalk").onclick = () => document.body.classList.remove("talking");
 
 addEventListener("keydown", (e) => {
-  if (e.code !== "Space" || e.repeat || !$("picker").hidden || e.target instanceof HTMLInputElement) return;
+  if (e.code !== "Space" || e.repeat || e.target.closest("input, select, button, a, summary, dialog")) return;
   e.preventDefault();
   press();
 });
 addEventListener("keyup", (e) => {
-  if (e.code !== "Space") return;
+  if (e.code !== "Space" || !held) return;
   e.preventDefault();
   release();
 });
@@ -879,27 +718,39 @@ addEventListener("unhandledrejection", (e) => {
 
 $("reset").onclick = async () => {
   await resetDemo();
-  await render();
+  $("shop").close();
+  await views.show(null);
   retryMs = 500;
   connect();
 };
 
-$("sheetOn").checked = sheetOn;
-$("sheetOn").onchange = () => {
-  sheetOn = $("sheetOn").checked;
-  localStorage.setItem(SHEET_KEY, sheetOn ? "1" : "0");
-  send({ t: "sheet", on: sheetOn });
-  log("sheet_toggle", { on: sheetOn });
-};
-
 // ---- Start ----
 
-setStatus("...");
-paintMode();
-render();
-log("page_load", { standalone: matchMedia("(display-mode: standalone)").matches, w: innerWidth });
-if (lang) {
-  pickLang(lang);
-} else {
-  showPicker("no_lang");
+function paintAll() {
+  paintText();
+  buildPicker();
+  if (matchMedia("(pointer: fine)").matches) $("hint").textContent = t("hintKey");
+  $("shopName").textContent = shop().name || "Voice Khata";
+  $("sample").hidden = !isDemo;
+  $("demoNote").hidden = !isDemo;
+  $("shopForm").hidden = isDemo;
+  $("reset").hidden = !isDemo;
+  $("restore").hidden = isDemo;
+  $("otherShop").textContent = t(isDemo ? "mine" : "demoOpen");
+  $("otherShop").href = isDemo ? "/app" : "/app?shop=demo";
+  $("tryList").textContent = "";
+  for (const line of t("tries")) {
+    const b = el("button", "", line);
+    b.type = "button";
+    b.lang = "hi";
+    b.onclick = () => sendText(line);
+    $("tryList").append(b);
+  }
+  if (ready && !talking) setIdle();
+  return views.refresh();
 }
+
+setStatus(t("connecting"));
+paintAll();
+log("page_load", { standalone: matchMedia("(display-mode: standalone)").matches, w: innerWidth });
+pickLang(lang);
