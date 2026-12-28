@@ -2,8 +2,8 @@ import type { IncomingMessage } from "node:http";
 
 // Who may open a voice session. Each one costs speech credit, so another website must not be able to borrow ours, and
 // one visitor must not be able to open them without end. Counts are per server instance: a brake, not a wall.
-const AT_ONCE = 6;
-const PER_HOUR = 80; // a class or office can share one address
+const AT_ONCE = 25; // a hostel or a college shares one address: at 6, the seventh friend was turned away
+const PER_HOUR = 250;
 const HOUR = 3600_000;
 const live = new Map<string, number>();
 const seen = new Map<string, number[]>();

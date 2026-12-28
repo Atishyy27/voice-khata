@@ -60,10 +60,10 @@ const jobs = [
   }],
   ["typed text is capped", async () => { const s = await open(); const r = await say(s, "मोहन का 50 उधार " + "क".repeat(50000)); s.ws.close(); return { ok: r.ops.length <= 1, note: r.reply }; }],
   ["another website cannot use our server", async () => { try { const s = await open({}, "https://evil.example"); s.ws.close(); return { ok: false, note: "accepted a socket from evil.example" }; } catch (e) { return { ok: true, note: e.message }; } }],
-  ["one visitor cannot open endless sessions", async () => { const all = await Promise.allSettled(Array.from({ length: 14 }, () => open())); const n = all.filter((a) => a.status === "fulfilled").length; all.forEach((a) => a.value?.ws.close()); return { ok: n < 14, note: `${n} of 14 opened at once` }; }],
+  // How many sessions one address may hold is counted per server, so it cannot be measured from outside: guard.test.ts checks it exactly.
 ];
 const solo = jobs.pop();
-// Four at a time: the server allows one visitor six sessions at once.
+// Four at a time, to stay under the speech service's limit a minute.
 for (let i = 0; i < jobs.length; i += 4) await Promise.all(jobs.slice(i, i + 4).map(([n, f]) => test(n, f)));
 await sleep(500);
 await test(...solo);

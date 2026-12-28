@@ -10,13 +10,13 @@ describe("who may open a session", () => {
     expect(sameSite("https://khata-bolo.vercel.app", "khata-bolo.vercel.app")).toBe(true);
     expect(sameSite(undefined, "khata-bolo.vercel.app")).toBe(true);
   });
-  it("holds one visitor to six at once and eighty an hour", () => {
-    expect(Array.from({ length: 8 }, () => enter("a", 0)).filter(Boolean)).toHaveLength(6);
+  it("holds one address to 25 at once and 250 an hour, exactly", () => {
+    expect(Array.from({ length: 40 }, () => enter("a", 0)).filter(Boolean)).toHaveLength(25);
     leave("a");
     expect(enter("a", 1)).toBe(true);
     let n = 0;
-    for (let i = 0; i < 100; i++) if (enter("b", 10)) { n++; leave("b"); }
-    expect(n).toBe(80);
+    for (let i = 0; i < 300; i++) if (enter("b", 10)) { n++; leave("b"); }
+    expect(n).toBe(250);
     expect(enter("b", 3600_011)).toBe(true);
   });
 });
