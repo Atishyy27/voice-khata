@@ -9,14 +9,6 @@ it is 58 days old. Then it writes a polite reminder in Mohan's language, and he 
 **Try it in 60 seconds:** https://khata-bolo.vercel.app/judges has five lines to press. No sign-up, no key. The shop is made
 up: 24 customers and 60 days of udhaar. No microphone? Tap a line, or type.
 
-**Run it with your own Sarvam key (2 minutes):**
-
-```bash
-git clone https://github.com/Atishyy27/voice-khata && cd voice-khata && npm install
-echo SARVAM_API_KEY=your_key > .env.local
-npx tsx scripts/dev.ts        # open http://localhost:3000/judges
-```
-
 ## For judges, in one table
 
 | What you may want to check | Where to see it |
