@@ -14,6 +14,19 @@ if (!s) {
   else if (s.balance === 0) line.append("हिसाब बराबर है. All paid.");
   else line.append("ज़्यादा जमा, paid extra ", el("strong", "", money(s.balance)));
   root.append(line, el("p", "sub", day(s.on) + " तक का हिसाब"));
+  // For a customer who reads with difficulty: the phone's own voice reads the balance aloud. Nothing leaves the phone.
+  if ("speechSynthesis" in window) {
+    const listen = el("button", "pill", "सुनिए / Listen");
+    listen.type = "button";
+    listen.onclick = () => {
+      const due = s.balance > 0 ? `${shop} का ${Math.abs(s.balance)} रुपये बाकी है।` : s.balance === 0 ? "हिसाब बराबर है।" : `आपने ${Math.abs(s.balance)} रुपये ज़्यादा दिए हैं।`;
+      const u = new SpeechSynthesisUtterance(`नमस्ते ${s.name} जी। ${due} यह ${day(s.on)} तक का हिसाब है।`);
+      u.lang = "hi-IN";
+      speechSynthesis.cancel();
+      speechSynthesis.speak(u);
+    };
+    root.append(listen);
+  }
   if (s.demo) root.append(el("p", "notice", "Sample statement from a made-up shop. Nobody owes this money."));
   else if (s.upi && s.balance > 0) {
     const pay = el("a", "main", `UPI से ${money(s.balance)} दें`);

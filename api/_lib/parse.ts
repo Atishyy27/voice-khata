@@ -130,7 +130,7 @@ const APP_LINE = `- app: he tells the app itself to do something. Always {"kind"
   {"do":"scan"} to photograph an old paper khata; {"do":"export"} to download the khata; {"do":"help"} for "tum kya kar sakte ho";
   {"do":"language","lang":"ta-IN"} to speak in another language, as a code like hi-IN, en-IN, ta-IN, kn-IN.`;
 
-const GO = ["today", "customers", "entries", "reports", "money", "settings"], WHAT = ["dark", "hide", "big", "sound"];
+const GO = ["today", "customers", "entries", "reports", "money", "settings"], WHAT = ["dark", "hide", "big", "sound", "still"];
 export function toApp(raw: any): AppAct | undefined {
   const a = raw?.app && typeof raw.app === "object" ? raw.app : raw; // the model sometimes leaves the wrapper out
   if ((a?.do === "go" || a?.do === "open") && GO.includes(a.to)) return { do: "go", to: a.to };

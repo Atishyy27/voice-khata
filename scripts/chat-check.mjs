@@ -22,6 +22,7 @@ async function run(i) {
   const ms = [];
   for (const [text, want] of TURNS) {
     const say = until("say"), said = until("said");
+    said.catch(() => {}); // a turn that already failed must not end the whole run later
     send({ t: "text", text });
     const reply = (await say).text;
     ms.push((await said).firstAudioMs);

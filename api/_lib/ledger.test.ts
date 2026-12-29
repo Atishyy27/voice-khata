@@ -49,6 +49,15 @@ describe("normKey / customers / dateFromOffset", () => {
 });
 
 describe("matchCustomers", () => {
+  // 29 Dec 2026: on the fallback, the model sent "रमेश" back in Hindi script and the shop's Ramesh was offered as new.
+  it("finds a customer named in Indian script", () => {
+    const book: Entry[] = [["Ramesh Sharma"], ["Ramesh Doodhwala"], ["Mohan Verma"]].map(([n], i) => ({ id: "m" + i, name: n, nameKey: n.toLowerCase(), amount: 100, direction: "credit" as const, date: "2026-12-20", at: "2026-12-20T10:00:00Z" }));
+    expect(matchCustomers(book, "रमेश").map((c) => c.name).sort()).toEqual(["Ramesh Doodhwala", "Ramesh Sharma"]);
+    expect(matchCustomers(book, "रमेश शर्मा").map((c) => c.name)).toEqual(["Ramesh Sharma"]);
+    expect(matchCustomers(book, "मोहन").map((c) => c.name)).toEqual(["Mohan Verma"]);
+    expect(matchCustomers(book, "ಮೋಹನ್").map((c) => c.name)).toEqual(["Mohan Verma"]);
+    expect(matchCustomers(book, "सीता")).toEqual([]);
+  });
   const entries = twoRameshes().entries;
   it("exact key wins", () => {
     expect(matchCustomers(entries, "ramesh sharma").map((c) => c.name)).toEqual(["Ramesh Sharma"]);
@@ -75,7 +84,8 @@ describe("matchCustomers", () => {
     expect(matchCustomers(es, "sita aunty").map((c) => c.name)).toEqual(["Sita"]);
     expect(matchCustomers(es, "रमेश जी").map((c) => c.name)).toEqual(["रमेश"]);
     expect(matchCustomers(es, "रमेश भैया").map((c) => c.name)).toEqual(["रमेश"]);
-    expect(matchCustomers(es, "सीता दीदी")).toEqual([]);
+    // Since 29 Dec a name in Indian script also finds the same name written in English letters.
+    expect(matchCustomers(es, "सीता दीदी").map((c) => c.name)).toEqual(["Sita"]);
   });
   it("an honorific picks the exact customer over a longer name sharing the first word", () => {
     const es = [e("Ramesh", 1, "credit"), e("Ramesh Sharma", 1, "credit")];

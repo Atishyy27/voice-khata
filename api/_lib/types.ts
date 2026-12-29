@@ -96,9 +96,9 @@ export interface Intent {
 
 // Things the assistant does to the app itself, from any page.
 export interface AppAct {
-  do: "go" | "set" | "scan" | "export" | "language" | "remind" | "help";
+  do: "go" | "set" | "scan" | "export" | "language" | "screen" | "remind" | "help";
   to?: "today" | "customers" | "entries" | "reports" | "money" | "settings";
-  what?: "dark" | "hide" | "big" | "sound";
+  what?: "dark" | "hide" | "big" | "sound" | "still";
   on?: boolean;
   lang?: string;
   nameKey?: string;

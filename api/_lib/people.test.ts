@@ -154,6 +154,11 @@ describe("what the counter really says", () => {
     expect(plainSense({ kind: "add", entries: [m(50), { ...m(70), direction: "payment" }] }, "Mohan ne 70 diye aur 50 ka saman liya", start).entries).toHaveLength(2);
   });
   it("reads plain orders to the app without the model", () => {
+    expect(appWords("screen Tamil mein karo")).toEqual({ do: "screen", lang: "ta" });
+    expect(appWords("स्क्रीन हिंदी में करो")).toEqual({ do: "screen", lang: "hi" });
+    expect(appWords("vibration band karo")).toEqual({ do: "set", what: "still", on: true });
+    expect(appWords("कंपन चालू करो")).toEqual({ do: "set", what: "still", on: false });
+    expect(appWords("Tamil mein bolo")).toBeNull();
     expect(appWords("settings kholo")).toEqual({ do: "go", to: "settings" });
     expect(appWords("dark mode band karo")).toEqual({ do: "set", what: "dark", on: false });
     expect(appWords("रकम छिपा दो")).toEqual({ do: "set", what: "hide", on: true });

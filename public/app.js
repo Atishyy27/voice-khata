@@ -4,7 +4,7 @@ import { MORE_SCREENS, niceDate, paintText, screenLang, setScreenLang, t } from 
 import { flush, logging, setContext, setLogging, track as log, visit } from "./track.js";
 import { createPlayer } from "./player.js";
 import { allEntries, allMeta, applyOps, patchMeta, replaceAll, resetDemo, todayIST, useShop } from "./store.js";
-import { applyPrefs, buzz, chime, el, money, moneyLooks, setPref, toggles, WIDE } from "./kit.js";
+import { applyPrefs, buzz, chime, el, money, moneyLooks, pickOne, setPref, toggles, WIDE } from "./kit.js";
 import { createOrb } from "./orb.js";
 import { createTour, tourSeen } from "./first.js";
 import { customerForm, entryForm } from "./forms.js";
@@ -148,7 +148,10 @@ function meter(buf) {
   talk.style.setProperty("--level", level.toFixed(2));
 }
 
+// What left this phone during this visit, shown in Settings. Counted here, where it is sent, so it cannot drift.
+const leftPhone = { voiceMs: 0, typed: 0, entries: 0 };
 function send(obj) {
+  if (obj?.t === "text") leftPhone.typed++;
   if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(obj));
 }
 
@@ -313,6 +316,7 @@ function connect() {
       () => setStatus(t("noServer"), "err"), 8000);
     const [entries, meta] = await Promise.all([allEntries(), allMeta()]);
     if (sock === ws && sock.readyState === WebSocket.OPEN) {
+      leftPhone.entries = entries.length;
       sock.send(JSON.stringify({ t: "hello", visit: logging() ? visit : undefined, lang, entries, meta, mode: mode(), open: views.open() || "", greeted: sessionStorage.getItem(greetedKey()) === "1" }));
       log("ws_open");
     }
@@ -494,7 +498,7 @@ async function openMic() {
   const node = new AudioWorkletNode(ctx, "mic-16k", { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1] });
   node.port.onmessage = (e) => {
     if (talking) meter(e.data);
-    if (sending && ws && ws.readyState === WebSocket.OPEN) ws.send(e.data);
+    if (sending && ws && ws.readyState === WebSocket.OPEN) { ws.send(e.data); leftPhone.voiceMs += (e.data.byteLength ?? 0) / 32; }
   };
   const mute = ctx.createGain(); // keeps the worklet pulled without playing the mic back
   mute.gain.value = 0;
@@ -767,13 +771,30 @@ const save = (name, type, text) => {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 };
+// Which page opens first, for a shop that mostly checks one thing.
+function startTile() {
+  const wrap = el("section", "tile w-start"), now = localStorage.getItem("vk-start") || "today";
+  wrap.append(el("h2", "", t("startT")), pickOne(t("startT"), ["today", "customers", "reports"].map((k) => [k, t("tab_" + k)]), now, (k) => { localStorage.setItem("vk-start", k); buzz(); fillShop(); }));
+  return wrap;
+}
+function leftTile() {
+  const wrap = el("section", "tile w-left"), list = el("ul", "plain");
+  for (const [k, v] of [["leftVoice", t("secs", { n: Math.round(leftPhone.voiceMs / 1000) })], ["leftTyped", leftPhone.typed], ["leftEntries", leftPhone.entries]]) {
+    const li = el("li");
+    li.append(el("span", "", t(k)), el("strong", "", String(v)));
+    list.append(li);
+  }
+  wrap.append(el("h2", "", t("leftT")), list, el("p", "sub", t("leftNote")));
+  return wrap;
+}
 function fillShop() {
   $("fName").value = shop().name || "";
+  $("fOwner").value = shop().owner || "";
   $("fUpi").value = shop().upi || "";
   $("restoreAsk").hidden = true;
   upiState(true);
   $("logOn").setAttribute("aria-checked", String(logging()));
-  $("looks").replaceChildren(toggles(), moneyLooks(() => { fillShop(); paintAll(); }));
+  $("looks").replaceChildren(toggles(), moneyLooks(() => { fillShop(); paintAll(); }), startTile(), leftTile());
 }
 $("logOn").onclick = () => { const on = !logging(); if (!on) flush(); setLogging(on); $("logOn").setAttribute("aria-checked", String(on)); };
 function upiState(ok) {
@@ -786,7 +807,7 @@ $("shopForm").onsubmit = (e) => {
   const upi = $("fUpi").value.trim();
   if (upi && !validUpi(upi)) { upiState(false); $("fUpi").focus(); return; }
   upiState(true);
-  localStorage.setItem(SHOP_KEY, JSON.stringify({ name: $("fName").value.trim(), upi }));
+  localStorage.setItem(SHOP_KEY, JSON.stringify({ name: $("fName").value.trim(), owner: $("fOwner").value.trim(), upi }));
   toast(t("saved"));
   paintAll();
 };
@@ -920,6 +941,7 @@ function setTab(next, tell = true) {
   if (!TABS.includes(next)) return;
   const was = mode();
   document.body.classList.toggle("in-settings", next === "settings");
+  if (next === "settings") $("looks").querySelector(".w-left")?.replaceWith(leftTile()); // fresh counts each time it opens
   for (const b of document.querySelectorAll("[data-tab]")) b.setAttribute("aria-selected", String(b.dataset.tab === next));
   setContext({ page: next });
   log("view", { to: next });
@@ -935,6 +957,7 @@ async function appAct(m) {
   if (m.do === "go") return setTab(m.to, false);
   if (m.do === "set") { setPref(m.what, m.on); return log("toggle", { what: m.what, on: m.on }); }
   if (m.do === "language") return setTimeout(() => pickLang(m.lang), 1800); // after the answer in the old language
+  if (m.do === "screen") { await setScreenLang(m.lang); return paintAll(); }
   if (m.do === "export") return $("csv").click();
   if (m.do === "scan") { await setTab("customers"); return views.point(".w-scan"); } // a browser opens the camera only on a real tap
   if (m.do === "remind") {
@@ -977,6 +1000,6 @@ const first = location.hash.slice(1);
 const TRY = ["मोहन को पाँच सौ का उधार दूँ?", "कल पाँच हज़ार चाहिए, किससे माँगूँ?", "रमेश का नब्बे उधार लिखो", "सीता को दो किलो चीनी, पैंतालीस रुपये किलो, परसों देगी", "अनिल को याद दिलाओ"];
 const tryLine = isDemo ? TRY[Number(new URLSearchParams(location.search).get("try")) - 1] : undefined;
 const wantTour = new URLSearchParams(location.search).has("tour");
-paintAll().then(() => setTab(TABS.includes(first) ? first : "today", false)).then(() => { if (tryLine) { document.body.classList.add("talking"); sendText(tryLine); window.history.replaceState(window.history.state, "", "/app?shop=demo"); } else if (isDemo && (wantTour || !tourSeen())) tour.play(); });
+paintAll().then(() => setTab(TABS.includes(first) ? first : TABS.includes(localStorage.getItem("vk-start")) ? localStorage.getItem("vk-start") : "today", false)).then(() => { if (tryLine) { document.body.classList.add("talking"); sendText(tryLine); window.history.replaceState(window.history.state, "", "/app?shop=demo"); } else if (isDemo && (wantTour || !tourSeen())) tour.play(); });
 log("page_load", { standalone: matchMedia("(display-mode: standalone)").matches, w: innerWidth });
 pickLang(lang);

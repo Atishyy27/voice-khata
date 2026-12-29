@@ -1,3 +1,4 @@
+import { skeleton } from "./skeleton";
 import { addDays, advise, collect, daysBetween, lastWeekday, unpaid, promiseDate, reach, totals, type MetaMap } from "./book";
 import { extractAmount } from "./numbers";
 import type { Customer, Entry, Intent, ParsedEntry, SessionState, TurnResult, Op, Reply } from "./types";
@@ -62,6 +63,13 @@ export function matchCustomers(entries: Entry[], nameKey: string): Customer[] {
   if (!key) return [];
   const exact = all.find((c) => stripHonorifics(c.nameKey) === key);
   if (exact) return [exact];
+  // A name in Indian script ("रमेश", from a fallback model) is matched by its consonants, so it finds Ramesh. More than one
+  // fit is returned as more than one, and the ledger asks which.
+  if (/[\u0900-\u0d7f]/.test(key)) {
+    const bones = key.split(" ").map(skeleton).filter(Boolean);
+    const hits = all.filter((c) => { const has = c.nameKey.split(" ").map(skeleton); return has[0] === bones[0] && bones.slice(1).every((t) => has.includes(t)); });
+    if (hits.length) return hits;
+  }
   const said = key.split(" ").map(sound);
   return all.filter((c) => {
     const has = c.nameKey.split(" ").map(sound);

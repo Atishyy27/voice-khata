@@ -36,6 +36,7 @@
   <li><a href="/app?shop=demo&amp;try=5"><span lang="hi">“अनिल को याद दिलाओ”</span><b>Remind Anil</b></a><p>A polite message, spoken and written. The shopkeeper hears it first and sends it himself.</p></li>
 </ol>
 <p class="go"><a class="pill" href="/app?shop=demo&amp;tour=1">Or take the spoken one-minute tour</a></p>
+<p class="go">See the <a href="/api/health?deep=1">live service status</a>, <a href="https://github.com/Atishyy27/voice-khata">the code</a> and <a href="/privacy">what stays private</a>.</p>
 <h2>How often it is right</h2>
 <table class="khata scores"><thead><tr><th scope="col">What we tested, 28 and 29 December 2026</th><th scope="col">Result</th></tr></thead><tbody>
 <tr><td>Typed lines in 11 languages, two ways of saying each, 36 amounts: right person, amount, side and day</td><td class="num">1,895 of 1,908</td></tr>
@@ -66,7 +67,7 @@
 <tr><td>The server</td><td>One live connection per visit, in Mumbai. It holds the khata only while the page is open. Another website cannot use it, and one address gets at most 25 sessions at once and 250 an hour</td></tr>
 <tr><td>Our rules</td><td>Plain code, the same file for the screen and the voice: whom to ask (rupees times days unpaid), give more or not, promises, money that came back after asking, half payments, “500, no no, 400”</td></tr>
 <tr><td>Proof</td><td>342 checks of the sums and rules on every change. 1,908 typed and 270 spoken lines in 11 languages. 7 attacks. Before every release a real browser walks the app on 7 screen sizes</td></tr>
-<tr><td>Privacy</td><td>We log steps, never words. A sentence reaches us only if he taps “Send this sentence to the makers”</td></tr>
+<tr><td>Privacy</td><td>We log steps, never words. Settings shows what left the phone this visit. A sentence reaches us only if he taps “Send this sentence to the makers”</td></tr><tr><td>Money</td><td>No card details, no gateway, no wallet. The customer pays from their own UPI app straight to the shop</td></tr>
 </tbody></table>
 <h2>The credit rule, in full</h2>
 <p>Collect first if a promised day has passed, if the oldest udhaar is 45 days old, or if nothing was ever paid back. Otherwise the limit is the most that customer has paid back within 30 days, less what is due now. It is plain code, and the shopkeeper still decides.</p>

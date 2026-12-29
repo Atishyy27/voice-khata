@@ -8,6 +8,7 @@ it is 58 days old. Then it writes a polite reminder in Mohan's language, and he 
 
 **Try it in 60 seconds:** https://khata-bolo.vercel.app/judges has five lines to press. No sign-up, no key. The shop is made
 up: 24 customers and 60 days of udhaar. No microphone? Tap a line, or type.
+Service status, with live checks of hearing, voice and understanding: https://khata-bolo.vercel.app/api/health?deep=1
 
 ## For judges, in one table
 
@@ -17,6 +18,8 @@ up: 24 customers and 60 days of udhaar. No microphone? Tap a line, or type.
 | Sarvam is at the heart | Saaras v4 hears, Sarvam 105B reads the turn as JSON, Bulbul v4 Flash speaks, Document AI reads a paper khata photo, Sarvam-Translate wrote 21 screen languages. Table below |
 | It saves a shop real money | "Should I give more?" and "whom do I ask for ₹5,000?" answered by plain code with the reason; the home screen shows money that came back after asking and udhaar over 45 days old |
 | Proof, with denominators | 1,895 of 1,908 typed lines and 254 of 270 spoken lines in 11 languages, every miss listed below |
+| Customers' data stays the shop's | The khata lives on the phone; Settings shows what left the phone this visit; we log steps, never words. Section "Privacy and money safety" |
+| It is up, part by part | https://khata-bolo.vercel.app/api/health?deep=1 tests hearing, voice and understanding live, with timings |
 | Languages | 25 in the speech picker: 10 full (hi, en, bn, mr, ta, te, gu, kn, ml, pa), 11 beta (Odia, Urdu, Bhojpuri, Maithili, Konkani, Kashmiri, Santali, Tulu, Nepali, Sindhi, Assamese), 4 experimental. Spoken replies and reminders in the 11 Bulbul speaks. Screens hand-written in Hindi and English, and in 21 more languages machine-translated by Sarvam-Translate (not yet reviewed by native speakers) |
 
 | Sarvam product | Its job here | Code |
@@ -62,6 +65,13 @@ India Runs on Voice. The ledger rules and the hold-to-talk turn come from that v
 | New screens for phone and laptop, demo shop, spreadsheet, backup and restore | `public/` |
 | A payment reminder spoken in the customer's language, 11 languages | `api/_lib/reminder.ts` |
 | A guard so silence can never become an entry | `SILENCE_RMS` in `api/_lib/sarvam.ts` |
+| **Rupees kept** on the first screen: money that came back after asking, and udhaar over 45 days old; the age ring on Today | `kept` in `public/views.js` |
+| Screens in 23 languages, 21 of them written by Sarvam-Translate; "screen Tamil mein karo" by voice | `public/screen/`, `scripts/make-screens.mjs` |
+| **What left this phone, this visit**, in Settings | `leftTile` in `public/app.js` |
+| The customer hears the statement read aloud by their own phone | `public/statement.js` |
+| Settings: money sign (₹, Rs, रु), 1,25,000 or 125,000, owner's name for the greeting, page to open first, no vibration | `public/kit.js`, `public/app.js` |
+| Health with live checks of hearing, voice and understanding | `api/health.ts` |
+| Opened inside Instagram or WhatsApp, it moves to Chrome so the mic works; a blocked mic says how to allow it | `public/inapp.js`, `public/app.js` |
 
 ## What it does
 
@@ -176,14 +186,30 @@ Reproduce with `scripts/sarvam-probe.ts`, `scripts/collect-check.ts` and `script
 another website could open sessions on our credit, one visitor could open them without limit, ₹99,99,99,99,99,999 was
 written as spoken, and "-500" was written as 500. Pages now also send a content security policy and refuse to be framed.
 
-## Privacy
+## Privacy and money safety
 
-We log steps, never words: a random visit id, which button, how long it took, what kind of reply, and errors. A sentence
-reaches us only if you tap "Send this sentence to the makers". Settings has a switch that turns the page's steps off.
+A khata is other people's names, phone numbers and debts. It is built so that the shop keeps that, not us.
 
-The khata is stored on the phone. The server holds it in memory while the page is open. Speech, words and customer names
-go to Sarvam, or to the fallback providers if Sarvam fails. It says it is an AI in its first reply. A statement
-travels inside its link, after the `#`, and is not stored on a server. Keys stay on the server.
+| Question | Answer |
+|---|---|
+| Where is the khata stored? | Only on the shopkeeper's phone, in the browser. Backup, restore and a spreadsheet are one tap each |
+| What does our server keep? | Nothing. It holds the khata in memory only while the page is open, to answer him |
+| What can he see leave the phone? | Settings shows **What left this phone, this visit**: seconds of voice sent to be understood, typed sentences, and khata entries shared with the server, counted where they are sent |
+| What do we log? | A random visit id and steps (which button, how long, what kind of reply, errors). Never words, names or amounts. No cookies. One switch in Settings turns even that off |
+| Who hears the voice? | Sarvam, or the fallback if Sarvam does not answer, only to turn speech into words and words into an answer. Customer names go along only as spelling hints |
+| What about the customer? | A statement travels inside its link, after the `#`, which browsers never send to a server. The customer can hear it read aloud by their own phone, and answer "right" or "something is wrong" in their own WhatsApp |
+| Can someone else use our server? | Another website is refused, and one address gets at most 25 sessions at once and 250 an hour. Pages send a content security policy and refuse to be framed |
+| Does money move through the app? | No. No card details, no payment gateway, no wallet. The statement can carry the shop's own UPI ID; the customer pays from their own UPI app straight to the shop, and the page says the ID was not checked by us |
+| Can the model write wrong money? | Not on its own. It only reports what it heard; every sum is our code, the amount he said beats the model's, and a question never writes |
+
+Full page: https://khata-bolo.vercel.app/privacy
+
+## Health
+
+| URL | What it does |
+|---|---|
+| https://khata-bolo.vercel.app/api/health | Instant: version, region, whether speech and understanding are configured |
+| https://khata-bolo.vercel.app/api/health?deep=1 | Live: opens speech-to-text, speaks one word, asks the language model one tiny question, and reports each with its time in ms. Kept for a minute, so it cannot be used to run up our bill |
 
 ## Run it
 

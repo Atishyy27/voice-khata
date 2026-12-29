@@ -2,29 +2,20 @@ import { matchCustomers, normKey } from "./ledger";
 import { extractAmounts } from "./numbers";
 import type { AppAct, Entry, Intent, ParsedEntry, SessionState } from "./types";
 
-// Consonant skeletons, so "शर्मा", "ಶರ್ಮಾ" and "sharma" compare as the same sound. Vowels and aspiration are dropped:
-// this only has to tell whether a word was said at all.
-const DEVA: Record<string, string> = {
-  क: "k", ख: "k", ग: "g", घ: "g", ङ: "n", च: "c", छ: "c", ज: "j", झ: "j", ञ: "n", ट: "t", ठ: "t", ड: "d", ढ: "d", ण: "n",
-  त: "t", थ: "t", द: "d", ध: "d", न: "n", प: "p", फ: "p", ब: "b", भ: "b", म: "m", य: "y", र: "r", ल: "l", ळ: "l", व: "v",
-  श: "s", ष: "s", स: "s", ह: "", "ं": "n",
-};
-
-export function skeleton(word: string): string {
-  let out = "";
-  for (const ch of word.normalize("NFD").toLowerCase()) {
-    const code = ch.charCodeAt(0);
-    // The major Indic blocks share one layout, 0x80 apart, so each letter folds onto its Devanagari twin.
-    if (code >= 0x0900 && code < 0x0d80) out += DEVA[String.fromCharCode(0x0900 + ((code - 0x0900) % 0x80))] ?? "";
-    else if (/[a-z]/.test(ch)) out += ({ w: "v", q: "k", z: "j", f: "p", x: "ks", h: "" } as Record<string, string>)[ch] ?? (/[aeiou]/.test(ch) ? "" : ch);
-  }
-  return out.replace(/(.)\1+/g, "$1");
-}
+export { skeleton } from "./skeleton";
+import { skeleton } from "./skeleton";
 
 // The model may complete "Ramesh" to a full customer it was shown. If the rest of the name was not said and more
 // than one customer fits what was said, use only the said part, so the ledger asks which one.
 export function saidName(entries: Entry[], nameKey: string, text: string): string {
   const heard = skeleton(text.replace(/\s+/g, ""));
+  // The other way round: the model gave only "Ramesh", but "रमेश शर्मा" was plainly said. One customer whose every name
+  // was heard is the one he meant (seen on the fallback models, 29 Dec 2026).
+  const fits = matchCustomers(entries, nameKey);
+  if (fits.length > 1) {
+    const full = fits.filter((c) => normKey(c.nameKey).split(" ").every((t) => { const k = skeleton(t); return k.length >= 2 && heard.includes(k); }));
+    if (full.length === 1) return full[0].nameKey;
+  }
   const tokens = normKey(nameKey).split(" ").filter(Boolean);
   const said = tokens.filter((t) => {
     const s = skeleton(t);
@@ -184,14 +175,22 @@ const PAGES: [NonNullable<AppAct["to"]>, RegExp][] = [
   ["money", /my money|mera (paisa|kharcha)|मेरा (पैसा|खर्चा|ख़र्चा)/i], ["today", /(aaj|today|home) ?(ka |wala )?page|होम/i],
 ];
 const PREFS: [NonNullable<AppAct["what"]>, RegExp][] = [
-  ["dark", /dark ?mode|डार्क/i], ["hide", /(rakam|amounts?|paise|रकम|पैसे) ?(ko )?(chh?upa|hide|छिपा|छुपा)|hide (the )?amounts?/i], ["big", /bad[ea] aks[h]?ar|big text|bigger text|बड़े अक्षर/i], ["sound", /sounds? (on|off|band|chalu)/i],
+  ["still", /vibrat|kampan|कंपन|वाइब्रेशन/i], ["dark", /dark ?mode|डार्क/i], ["hide", /(rakam|amounts?|paise|रकम|पैसे) ?(ko )?(chh?upa|hide|छिपा|छुपा)|hide (the )?amounts?/i], ["big", /bad[ea] aks[h]?ar|big text|bigger text|बड़े अक्षर/i], ["sound", /sounds? (on|off|band|chalu)/i],
 ];
 const STOP = /(^|\s)(off|band|hatao|hata|normal|बंद|हटाओ|हटा)(\s|$)/i;
+// "Screen Tamil mein karo": the screen's language, by voice. The speech language stays as it is.
+const SCREEN = /(screen|स्क्रीन|likhawat|लिखावट)/i;
+const SCREENS: [string, RegExp][] = [["ta", /tamil|तमिल|தமிழ்/i], ["te", /telugu|तेलुगु|తెలుగు/i], ["kn", /kannada|कन्नड़|कन्नड|ಕನ್ನಡ/i], ["ml", /malayalam|मलयालम|മലയാളം/i],
+  ["mr", /marathi|मराठी/i], ["bn", /bangla|bengali|बांग्ला|बंगाली|বাংলা/i], ["gu", /gujarati|गुजराती|ગુજરાતી/i], ["pa", /punjabi|पंजाबी|ਪੰਜਾਬੀ/i], ["or", /odia|oriya|ओड़िया|ओडिया|ଓଡ଼ିଆ/i],
+  ["ur", /urdu|उर्दू/i], ["as", /assamese|असमिया|অসমীয়া/i], ["ne", /nepali|नेपाली/i], ["en", /english|अंग्रेज़ी|अंग्रेजी/i], ["hi", /hindi|हिंदी|हिन्दी/i]];
 export function appWords(text: string): AppAct | null {
   if (HELLO.test(normKey(text))) return { do: "help" }; // a greeting gets what it can do, not "say again"
   if (normKey(text).split(" ").length > 6 || extractAmounts(text).length) return null;
+  const screen = SCREEN.test(text) ? SCREENS.find(([, re]) => re.test(text))?.[0] : undefined;
+  if (screen) return { do: "screen", lang: screen };
   const what = PREFS.find(([, re]) => re.test(text))?.[0];
-  if (what) return { do: "set", what, on: !STOP.test(text) };
+  // "still" is the no-vibration switch, so "vibration band" turns it on.
+  if (what) return { do: "set", what, on: what === "still" ? STOP.test(text) : !STOP.test(text) };
   const to = OPEN.test(text) ? PAGES.find(([, re]) => re.test(text))?.[0] : undefined;
   return to ? { do: "go", to } : null;
 }

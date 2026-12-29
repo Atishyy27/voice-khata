@@ -21,6 +21,10 @@ describe("names the shopkeeper did not say", () => {
   it("keeps a surname that was said", () => {
     expect(saidName(two, "ramesh sharma", "रमेश शर्मा का 340 उधार")).toBe("ramesh sharma");
     expect(saidName(two, "ramesh doodhwala", "रमेश दूध वाला 50")).toBe("ramesh doodhwala");
+    // The model said only "ramesh" though the full name was spoken (fallback models, 29 Dec 2026).
+    expect(saidName(two, "ramesh", "रमेश शर्मा का टोटल कितना है")).toBe("ramesh sharma");
+    expect(saidName(two, "ramesh", "Ramesh Doodhwala ka total")).toBe("ramesh doodhwala");
+    expect(saidName(two, "ramesh", "रमेश का टोटल")).toBe("ramesh");
   });
   it("keeps the full name when only one customer fits", () => {
     expect(saidName([c("Ramesh Sharma")], "ramesh sharma", "रमेश का 340")).toBe("ramesh sharma");

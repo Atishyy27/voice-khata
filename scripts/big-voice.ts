@@ -24,7 +24,7 @@ async function audioFor(lang: string, text: string): Promise<Buffer> {
   if (existsSync(f)) return readFileSync(f);
   const parts: Buffer[] = [];
   await mouth.speak(text, lang + "-IN", (b: Buffer) => parts.push(b));
-  if (mouth.provider !== "sarvam") throw new Error("voice fell back to " + mouth.provider);
+  if (mouth.provider !== "sarvam" && !process.env.ANY_VOICE) throw new Error("voice fell back to " + mouth.provider);
   const pcm = execFileSync("ffmpeg", ["-loglevel", "error", "-f", "s16le", "-ar", "24000", "-ac", "1", "-i", "pipe:0", "-f", "s16le", "-ar", "16000", "-ac", "1", "pipe:1"], { input: Buffer.concat(parts) });
   writeFileSync(f, pcm);
   return pcm;
