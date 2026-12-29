@@ -13,6 +13,9 @@ const credit = (e: unknown) => (/credit|402|quota/i.test(String((e as Error)?.me
 const gnaniKey = () => keysOf("GNANI")[0] ?? "";
 export const voiceReady = () => Boolean(sarvamKey() || gnaniKey());
 
+// Gnani carries the name hints in a header: a stored name of any length once made it refuse the session (431).
+const hints = (names: string[]) => names.filter((n) => typeof n === "string" && n.length <= 40).slice(0, 50);
+
 export class Ears {
   provider: Provider = sarvamKey() ? "sarvam" : "gnani";
   private live: SarvamStt | SttStream;
@@ -26,7 +29,7 @@ export class Ears {
     const via = viaLocale(this.lang);
     return this.provider === "sarvam"
       ? new SarvamStt(this.keys[0], sttCode(this.lang, via), this.names, this.events)
-      : new SttStream(gnaniKey(), via, this.names, this.events);
+      : new SttStream(gnaniKey(), via, hints(this.names), this.events);
   }
 
   get isOpen() {

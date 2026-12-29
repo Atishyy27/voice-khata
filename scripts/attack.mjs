@@ -66,7 +66,8 @@ const jobs = [
 ];
 const solo = jobs.pop();
 // Four at a time, to stay under the speech service's limit a minute.
-for (let i = 0; i < jobs.length; i += 4) await Promise.all(jobs.slice(i, i + 4).map(([n, f]) => test(n, f)));
+const step = Number(process.env.PAR) || 4;
+for (let i = 0; i < jobs.length; i += step) await Promise.all(jobs.slice(i, i + step).map(([n, f]) => test(n, f)));
 await sleep(500);
 await test(...solo);
 out.forEach((o) => console.log(`${o.ok ? "HELD" : "HOLE"}  ${o.name}: ${String(o.note).slice(0, 260)}`));
