@@ -581,7 +581,8 @@ async function press() {
     log("mic_error", { code: e.name || "unknown" });
     // No microphone is not the end: show the lines to tap and the box to type in.
     document.body.classList.add("talking");
-    setStatus(t("noMic"), "err");
+    // Blocked in an ordinary browser (not inside an app): say how to allow it, the most common way users lost the mic on 29 Dec.
+    setStatus(t(e.name === "NotAllowedError" && !window.__inapp ? "micHow" : "noMic"), "err");
     tour.noMic();
     return;
   }

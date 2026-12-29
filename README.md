@@ -9,8 +9,7 @@ it is 58 days old. Then it writes a polite reminder in Mohan's language, and he 
 **Try it in 60 seconds:** https://khata-bolo.vercel.app/judges has five lines to press. No sign-up, no key. The shop is made
 up: 24 customers and 60 days of udhaar. No microphone? Tap a line, or type.
 
-**Hearing Sarvam with your own key (2 minutes):** our test runs on 29 Dec used up this project's Sarvam credits, so the
-live link now answers on the fallback (Gnani voice, Groq and Gemini). With your key it runs on Sarvam end to end:
+**Run it with your own Sarvam key (2 minutes):**
 
 ```bash
 git clone https://github.com/Atishyy27/voice-khata && cd voice-khata && npm install
@@ -156,7 +155,7 @@ Small checks on 28 and 29 Dec 2026, typed or with recorded speech. Not field dat
 | Check | Result |
 |---|---|
 | **Big typed check**: 1,908 counter lines in 11 languages, two phrasings each, 36 amounts, amounts in words; "should I give?" must write nothing. Judged on exact person, amount, side and day (`scripts/big-check.mjs`) | **1,895 of 1,908 right**, 11 asked back, 2 wrong: one line filed both as udhaar and as payment (Telugu, Kannada). Since then such a line is not written; he is asked again, with a test. Per language: Hindi 336/336, Odia 156/156, Tamil 156/156, Malayalam 156/156, Punjabi 156/156, Kannada 149/156 (6 asked) |
-| **Big spoken check**: 270 of those lines said by Sarvam's own voice, a quarter over shop chatter, streamed into the app like a phone mic (`scripts/big-voice.ts`) | **254 of 270 right**, 4 asked back, 12 wrong. 2 were ours and are fixed with tests (one line written twice when the name came back in two scripts; "पौना 200" read as 200). 10 were numbers heard wrong by speech-to-text, mostly Kannada dropping the tens (120 heard as 100, 6 of 21 lines); the app reads every amount back, so the shopkeeper hears it. Over shop chatter: 62 of 67. First reply 640 ms after release, median. Run before the two fixes; Sarvam credits then ran out, so it was not repeated |
+| **Big spoken check**: 270 of those lines said by Sarvam's own voice, a quarter over shop chatter, streamed into the app like a phone mic (`scripts/big-voice.ts`) | **254 of 270 right**, 4 asked back, 12 wrong. 2 were ours and are fixed with tests (one line written twice when the name came back in two scripts; "पौना 200" read as 200). 10 were numbers heard wrong by speech-to-text, mostly Kannada dropping the tens (120 heard as 100, 6 of 21 lines); the app reads every amount back, so the shopkeeper hears it. Over shop chatter: 62 of 67. First reply 640 ms after release, median. Run before the two fixes |
 | Spoken lines, right amounts (2 Hindi, 1 English, 1 Kannada) | 4 of 4 |
 | The same 4 lines with a broken Sarvam key, on the fallback | 4 of 4 |
 | Silence | no words, no entry |
@@ -173,7 +172,6 @@ Reproduce with `scripts/sarvam-probe.ts`, `scripts/collect-check.ts` and `script
 
 ## Limits
 
-- On 29 Dec our test runs used up the Sarvam credits (voice 323K characters, translation 211K). Until they are topped up, the live link answers on the fallback: Gnani hears and speaks, Groq and Gemini read the turn. Sarvam stays first in the chain and takes over again on its own.
 - Hindi, English and Kannada have been run with recorded speech, and one stranger used it in Telugu. Other languages have replies that native speakers have not reviewed.
 - The reminder lines are machine-written and were checked by translating them back, not by native speakers.
 - The khata lives in one browser and does not sync between devices. Clearing the browser clears it, so the app offers a backup.
