@@ -27,7 +27,7 @@ async function deep(): Promise<Record<string, Check>> {
   const [hearing, voice, understanding] = await Promise.all([
     timed(async () => { const ears = new Ears("hi-IN", [], { onTranscript: noop, onPartial: noop, onSpeechStart: noop, onError: noop, onClose: noop }); try { await ears.open(); } finally { ears.close(); } }),
     timed(async () => { const mouth = new Mouth(); let bytes = 0; try { await mouth.speak("ठीक है", "hi-IN", (pcm) => { bytes += pcm.length; }); } finally { mouth.close(); } if (!bytes) throw new Error("no audio"); }),
-    timed(async () => { const r = await callModel('Reply with the JSON {"ok":true}.', "ok", { tokens: 20, ms: 6000 }); if (!r.json) throw new Error("no answer"); }),
+    timed(async () => { const r = await callModel('Reply with the JSON {"ok":true}.', "ok", { tokens: 300, ms: 4000 }); if (!r.json) throw new Error("no answer"); }, 15_000), // room to think: at 20 tokens a working model read as down
   ]);
   last = { at: Date.now(), checks: { speech_to_text: hearing, text_to_speech: voice, understanding } };
   return last.checks;
