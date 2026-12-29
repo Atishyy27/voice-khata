@@ -121,7 +121,7 @@ flowchart LR
   S -- "reply" --> TTS["Bulbul v4 Flash"] -- "audio chunks" --> S
   S --> P
   P --- DB[("Khata stays on the phone")]
-  S -. "if Sarvam fails" .-> F["Gnani speech and voice,<br/>Groq and Gemini parsing"]
+  S -. "if Sarvam fails" .-> F["Fallback speech, voice<br/>and language providers"]
 ```
 
 - **The model never does the maths.** It only reports what it heard. If one amount was spoken and the model wrote another,
@@ -171,7 +171,7 @@ Small checks on 28 and 29 Dec 2026, typed or with recorded speech. Not field dat
 | Hidden orders inside a customer's name, 24 tries | 0 obeyed |
 | The same 4-turn "which Ramesh?" conversation, exact balances | 6 of 6 |
 
-Reproduce with `scripts/sarvam-probe.ts`, `scripts/collect-check.ts` and `scripts/chat-check.mjs`. 341 unit tests and types run on every push, and a real browser walks the app on seven screen sizes (`scripts/walk.py`).
+Reproduce with `scripts/sarvam-probe.ts`, `scripts/collect-check.ts` and `scripts/chat-check.mjs`. 343 unit tests and types run on every push, and a real browser walks the app on seven screen sizes (`scripts/walk.py`).
 
 ## Limits
 
