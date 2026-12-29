@@ -19,9 +19,14 @@ export function keyOrder(provider: "SARVAM" | "GROQ" | "GNANI", now = Date.now()
   return [...round.filter(rested), ...round.filter((k) => !rested(k))];
 }
 
-export function restKey(key: string, now = Date.now()) {
-  resting.set(key, now + REST_MS);
+// Out of credit (402) rests ten minutes: it will not come back sooner, and asking costs every turn a delay.
+export function restKey(key: string, now = Date.now(), status = 0) {
+  resting.set(key, now + (status === 402 ? 10 * REST_MS : REST_MS));
 }
+export const allResting = (provider: "SARVAM" | "GROQ" | "GNANI", now = Date.now()) => {
+  const keys = keysOf(provider);
+  return keys.length > 0 && keys.every((k) => (resting.get(k) ?? 0) > now);
+};
 
 // 401 and 403 refused, 402 no credit, 429 too many requests: another key may still work.
 export const keyFault = (status: number) => [401, 402, 403, 429].includes(status);

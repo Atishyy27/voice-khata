@@ -30,7 +30,10 @@ async function run(i) {
   ws.close();
   return { run: i, ok: true, ms };
 }
-const out = await Promise.all(Array.from({ length: RUNS }, (_, i) => run(i + 1).catch((e) => ({ run: i + 1, ok: false, error: e.message }))));
+// PAR=1 runs them one after another, for when a free fallback answers and cannot take six at once.
+const one = (i) => run(i + 1).catch((e) => ({ run: i + 1, ok: false, error: e.message }));
+const out = process.env.PAR === "1" ? [] : await Promise.all(Array.from({ length: RUNS }, (_, i) => one(i)));
+if (process.env.PAR === "1") for (let i = 0; i < RUNS; i++) out.push(await one(i));
 out.forEach((o) => console.log(JSON.stringify(o)));
 console.log(`${out.filter((o) => o.ok).length}/${RUNS} conversations exact`);
 process.exit(out.every((o) => o.ok) ? 0 : 1);

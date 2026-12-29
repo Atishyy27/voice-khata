@@ -1,4 +1,4 @@
-import { keyOrder, keysOf, restKey } from "./keys";
+import { allResting, keyOrder, keysOf, restKey } from "./keys";
 import { langInfo, viaLocale } from "./languages";
 import { SarvamStt, SarvamTts, sttCode, ttsCode } from "./sarvam";
 import { spokenText } from "./sister";
@@ -7,7 +7,9 @@ import { TtsSocket } from "./tts";
 
 // Sarvam first, Gnani as the fallback, for hearing and for speaking. Either key alone is enough to run.
 export type Provider = "sarvam" | "gnani";
-const sarvamKey = () => keysOf("SARVAM")[0] ?? "";
+// A Sarvam key out of credit rests ten minutes; while every key rests, new sessions start on Gnani straight away.
+const sarvamKey = () => (allResting("SARVAM") ? "" : keysOf("SARVAM")[0] ?? "");
+const credit = (e: unknown) => (/credit|402|quota/i.test(String((e as Error)?.message ?? e)) ? 402 : 0);
 const gnaniKey = () => keysOf("GNANI")[0] ?? "";
 export const voiceReady = () => Boolean(sarvamKey() || gnaniKey());
 
@@ -36,7 +38,7 @@ export class Ears {
       await this.live.open();
     } catch (e) {
       if (this.provider === "sarvam") {
-        restKey(this.keys[0]);
+        restKey(this.keys[0], Date.now(), credit(e));
         if (this.keys.length > 1) {
           this.keys.shift();
           this.live.close();
@@ -70,12 +72,12 @@ export class Ears {
 export class Mouth {
   provider: Provider = sarvamKey() ? "sarvam" : "gnani";
   private keys = keyOrder("SARVAM");
-  private sarvam = this.keys.length ? new SarvamTts(this.keys[0]) : null;
+  private sarvam = this.keys.length && sarvamKey() ? new SarvamTts(this.keys[0]) : null;
   private gnani = gnaniKey() ? new TtsSocket(gnaniKey()) : null;
 
   // Moves to the next key. false = this was the last one.
-  private nextKey(): boolean {
-    restKey(this.keys[0]);
+  private nextKey(e?: unknown): boolean {
+    restKey(this.keys[0], Date.now(), credit(e));
     if (this.keys.length < 2) return false;
     this.keys.shift();
     this.sarvam?.close();
@@ -88,7 +90,7 @@ export class Mouth {
       try {
         return await this.sarvam.warm();
       } catch (e) {
-        if (this.nextKey()) return this.warm();
+        if (this.nextKey(e)) return this.warm();
         if (!this.gnani) throw e;
       }
     }
@@ -110,8 +112,11 @@ export class Mouth {
         return;
       } catch (e) {
         if (heard || (e as Error).message === "cancelled") throw e;
-        if (this.nextKey()) return this.speak(text, lang, onAudio);
+        if (this.nextKey(e)) return this.speak(text, lang, onAudio);
         if (!this.gnani) throw e;
+        // The rest of this visit speaks on Gnani, instead of asking the empty key before every reply.
+        this.sarvam.close();
+        this.sarvam = null;
         console.error(JSON.stringify({ ev: "tts_fallback", message: (e as Error).message }));
       }
     }

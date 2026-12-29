@@ -82,7 +82,7 @@ async function run([l, mode, turns]) {
 const results = [];
 let next = 0;
 // Three at a time: a faster run meets the speech service's limit per minute, which no shop would.
-await Promise.all([0, 1, 2].map(async () => { while (next < S.length) results.push(...(await run(S[next++]).catch((e) => [{ ok: false, text: e.message, did: "", want: "" }]))); }));
+await Promise.all(Array.from({ length: Number(process.env.PAR) || 3 }, async () => { while (next < S.length) results.push(...(await run(S[next++]).catch((e) => [{ ok: false, text: e.message, did: "", want: "" }]))); }));
 for (const r of results) if (!r.ok) console.log(`${r.money ? "WRONG MONEY" : "missed"}  ${r.text}\n   did: ${r.did} | "${r.reply}"\n   want: ${r.want}`);
 console.log(`${results.filter((r) => r.ok).length}/${results.length} right, ${results.filter((r) => r.money).length} wrote something wrong`);
 process.exit(results.every((r) => r.ok) ? 0 : 1);

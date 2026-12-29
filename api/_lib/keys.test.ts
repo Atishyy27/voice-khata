@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { keyFault, keyOrder, keysOf, restKey } from "./keys";
+import { allResting, keyFault, keyOrder, keysOf, restKey } from "./keys";
 
 afterEach(() => vi.unstubAllEnvs());
 
@@ -28,3 +28,17 @@ describe("key rotation", () => {
     expect([400, 404, 500, 503].some(keyFault)).toBe(false);
   });
 });
+
+// 29 Dec 2026: the only Sarvam key ran out of credit and every turn still asked it three times before the fallback.
+describe("a key out of credit", () => {
+  it("rests ten minutes even when it is the only key", () => {
+    vi.stubEnv("SARVAM_API_KEYS", "only-key");
+    const now = 1_000_000_000;
+    restKey("only-key", now, 402);
+    expect(allResting("SARVAM", now + 5 * 60_000)).toBe(true);
+    expect(allResting("SARVAM", now + 11 * 60_000)).toBe(false);
+    restKey("only-key", now, 429);
+    expect(allResting("SARVAM", now + 2 * 60_000)).toBe(false);
+  });
+});
+

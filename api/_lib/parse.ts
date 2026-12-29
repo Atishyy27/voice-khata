@@ -1,4 +1,4 @@
-import { keyFault, keyOrder, restKey } from "./keys";
+import { allResting, keyFault, keyOrder, restKey } from "./keys";
 import { track } from "./telemetry";
 import { CATEGORIES } from "./kharcha";
 import { isLang } from "./languages";
@@ -175,6 +175,8 @@ export async function callModel(system: string, text: string, room = { tokens: 5
         return { json, model, ms: Date.now() - started };
       }
       const sarvam = model.startsWith("sarvam");
+      // Every Sarvam key is out of credit or refused: go straight to the next model instead of asking again.
+      if (sarvam && allResting("SARVAM")) throw new Error(`${model} resting`);
       const keys = keyOrder(sarvam ? "SARVAM" : "GROQ");
       if (!keys.length) throw new Error(`no key for ${model}`);
       const ask = (key: string) => fetch(sarvam ? SARVAM_URL : GROQ_URL, {
@@ -194,7 +196,7 @@ export async function callModel(system: string, text: string, room = { tokens: 5
       });
       let res = await ask(keys[0]);
       for (let i = 1; keyFault(res.status); i++) {
-        restKey(keys[i - 1]);
+        restKey(keys[i - 1], Date.now(), res.status);
         if (i >= keys.length) break;
         res = await ask(keys[i]);
       }
