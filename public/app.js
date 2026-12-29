@@ -1,10 +1,10 @@
 import { readBackup, toCsv, validUpi } from "./book.mjs";
 import { DEMO_SHOP } from "./demo.mjs";
-import { niceDate, paintText, screenLang, setScreenLang, t } from "./i18n.js";
+import { MORE_SCREENS, niceDate, paintText, screenLang, setScreenLang, t } from "./i18n.js";
 import { flush, logging, setContext, setLogging, track as log, visit } from "./track.js";
 import { createPlayer } from "./player.js";
 import { allEntries, allMeta, applyOps, patchMeta, replaceAll, resetDemo, todayIST, useShop } from "./store.js";
-import { applyPrefs, buzz, chime, el, money, setPref, toggles, WIDE } from "./kit.js";
+import { applyPrefs, buzz, chime, el, money, moneyLooks, setPref, toggles, WIDE } from "./kit.js";
 import { createOrb } from "./orb.js";
 import { createTour, tourSeen } from "./first.js";
 import { customerForm, entryForm } from "./forms.js";
@@ -754,7 +754,8 @@ function buildPicker() {
   for (const b of $("screens").children) b.setAttribute("aria-pressed", String(b.dataset.screen === screenLang()));
 }
 $("langbtn2").onclick = $("langbtn").onclick = () => { $("picker").showModal(); log("picker_shown", { reason: "tap" }); };
-for (const b of $("screens").children) b.onclick = () => { setScreenLang(b.dataset.screen); paintAll(); };
+for (const [code, name] of MORE_SCREENS) { const b = el("button", "", name); b.type = "button"; b.dataset.screen = code; b.lang = code; $("screens").append(b); }
+for (const b of $("screens").children) b.onclick = async () => { await setScreenLang(b.dataset.screen); paintAll(); };
 
 // ---- Shop sheet: name, UPI, exports, backup ----
 
@@ -771,7 +772,7 @@ function fillShop() {
   $("restoreAsk").hidden = true;
   upiState(true);
   $("logOn").setAttribute("aria-checked", String(logging()));
-  $("looks").replaceChildren(toggles());
+  $("looks").replaceChildren(toggles(), moneyLooks(() => { fillShop(); paintAll(); }));
 }
 $("logOn").onclick = () => { const on = !logging(); if (!on) flush(); setLogging(on); $("logOn").setAttribute("aria-checked", String(on)); };
 function upiState(ok) {

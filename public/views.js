@@ -25,7 +25,7 @@ function hello() {
 
 export function createViews({ onScan, onAdd, onEdit, onCustomer, onTab, setup, shop, say, onRemind, onClose, onAsked, onOpen, toast }) {
   let open = null; // nameKey of the customer on screen
-  let query = "", group = "ask", band = null, span = 7, ahead = 7, all = false, tab = "today";
+  let query = "", group = "ask", band = null, carry = null, span = 7, ahead = 7, all = false, tab = "today";
   let reminder = null; // { key, text, file } last reminder heard
   let scrollBack = 0, side = "all", word = "", shownDays = 14;
   let data = null;
@@ -83,6 +83,14 @@ export function createViews({ onScan, onAdd, onEdit, onCustomer, onTab, setup, s
     return tile("w-people", t("people"), box("div", "tools2", seg, input), list, foot);
   }
 
+  // The money this khata saves him, on the first screen: what came back after asking, and what is getting too old.
+  function kept(d) {
+    const back = cameBack(d.entries, d.meta, addDays(d.today, -30)).reduce((s, r) => s + r.amount, 0);
+    const late = d.people.reduce((s, c) => s + (c.balance > 0 ? c.open.filter((r) => daysBetween(r.date, d.today) >= 45).reduce((x, r) => x + r.amount, 0) : 0), 0);
+    if (!back && !late) return null;
+    return box("p", "kept", back ? el("span", "in m", t("kept", { k: money(back) })) : null, late ? el("span", "late m", t("keptLate", { l: money(late) })) : null);
+  }
+
   const tries = (lines) => box("div", "tries inline", ...lines.map((line) => { const b = button("chip", line, () => say(line)); b.lang = "hi"; return b; }));
 
   const pages = {
@@ -90,7 +98,9 @@ export function createViews({ onScan, onAdd, onEdit, onCustomer, onTab, setup, s
       if (!d.people.length) return setup();
       const ask = d.ranked.ask;
       return [
-        box("section", "tile w-say", el("p", "hello", hello()), box("p", "sum", roll(el("strong"), "due", d.sums.due), el("span", "", `${t("collectT")}, ${t("from", { n: d.sums.owing })}`)), el("p", "sub sayhint", t("sayT")), tries(t("tries"))),
+        box("section", "tile w-say", el("p", "hello", hello()), box("p", "sum", roll(el("strong"), "due", d.sums.due), el("span", "", `${t("collectT")}, ${t("from", { n: d.sums.owing })}`)), kept(d), el("p", "sub sayhint", t("sayT")), tries(t("tries"))),
+        // How old the money is, at a glance: a part of the ring opens whose it is.
+        d.sums.due ? W.ring(d.sums.bands, d.sums.due, null, (i) => { carry = i; all = false; onTab("reports"); }) : null,
         ask.length ? W.deck(ask, reason, remind) : null, W.book(d.entries, () => onTab("entries")), W.today(d.sums, onClose),
         W.back(cameBack(d.entries, d.meta, addDays(d.today, -30)), show), W.notes(insights(d.entries, d.people, d.today), show, 3),
       ];
@@ -298,7 +308,7 @@ export function createViews({ onScan, onAdd, onEdit, onCustomer, onTab, setup, s
   return {
     refresh, show, facts: load, open: () => open, tab: () => tab,
     async go(next) {
-      const swap = () => { tab = next; open = null; band = null; if (data) paint(data); scrollTo(0, 0); };
+      const swap = () => { tab = next; open = null; band = carry; carry = null; if (data) paint(data); scrollTo(0, 0); };
       if (open) onOpen("");
       if (data && document.startViewTransition && !calm.matches) await document.startViewTransition(swap).updateCallbackDone;
       else swap();

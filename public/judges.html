@@ -37,22 +37,26 @@
 </ol>
 <p class="go"><a class="pill" href="/app?shop=demo&amp;tour=1">Or take the spoken one-minute tour</a></p>
 <h2>How often it is right</h2>
-<table class="khata scores"><thead><tr><th scope="col">What we tested, 28 December 2026</th><th scope="col">Result</th></tr></thead><tbody>
-<tr><td>Typed counter sentences: right person, amount, side and day</td><td class="num">83 of 85</td></tr>
+<table class="khata scores"><thead><tr><th scope="col">What we tested, 28 and 29 December 2026</th><th scope="col">Result</th></tr></thead><tbody>
+<tr><td>Typed lines in 11 languages, two ways of saying each, 36 amounts: right person, amount, side and day</td><td class="num">1,895 of 1,908</td></tr>
+<tr><td>Of those, wrong money written (the cause is fixed since, with a test)</td><td class="num">2</td></tr>
+<tr><td>The same lines spoken by Sarvam’s voice, a quarter over shop chatter</td><td class="num">254 of 270</td></tr>
+<tr><td>Of those, an amount heard wrong by speech-to-text (mostly Kannada dropping the tens). The app reads every amount back</td><td class="num">10</td></tr>
+<tr><td>Typed counter sentences from two testers: right person, amount, side and day</td><td class="num">84 of 85</td></tr>
 <tr><td>Of those, wrong money written</td><td class="num">0</td></tr>
 <tr><td>Attacks: injected orders, absurd amounts, another website using our server</td><td class="num">7 of 7 held</td></tr>
-<tr><td>Checks of the sums and rules in code</td><td class="num">338 pass</td></tr></tbody></table>
+<tr><td>Checks of the sums and rules in code</td><td class="num">341 pass</td></tr></tbody></table>
 <h3>The two it missed</h3>
 <ul class="plain"><li>“Mohan ko 100 diye maine udhaar”: it took this for a question and advised instead of writing. Fixed since, with a test.</li><li>“usne 20 diye abhi”: it asked who.</li></ul>
 <p>The model changes from run to run. Today’s runs of these sentences scored from 76 to 81 before this one, and the worst got four entries wrong, such as clearing a whole khata for “aadha paisa”. Half payments and amounts in a list are now settled by our code, with a test for each. Earlier the same day, sentences written by a separate tester scored 42 of 60 with 6 wrong amounts; those six are in the 83.</p>
 <h2>What strangers taught us</h2>
 <p>One visitor tapped the ball four times before finding out it had to be held, so now one tap is enough. Another, speaking Telugu, was asked “new customer?” five times before the entry was saved. We found that 8 of 12 natural ways to say yes were not understood, and fixed them. A third corrected himself in Gujarati, “five hundred, no no, four hundred”, and it took “na na” for a customer called Nana. It asked before writing, so no harm was done. Now only the last amount counts: right in 9 of 10 tries across 8 languages, and it asked in the other.</p>
 <h2>Which Sarvam model does what</h2>
-<table class="khata models"><tbody><tr><td>Saaras v4</td><td>Hears the shopkeeper while he speaks</td></tr><tr><td>Sarvam 105B</td><td>Says who, what and which day. It never does the sums or decides who gets credit</td></tr><tr><td>Bulbul v4</td><td>Speaks every answer, the reminder and the tour</td></tr><tr><td>Document AI</td><td>Reads a photo of an old paper khata</td></tr></tbody></table>
+<table class="khata models"><tbody><tr><td>Saaras v4</td><td>Hears the shopkeeper while he speaks</td></tr><tr><td>Sarvam 105B</td><td>Says who, what and which day. It never does the sums or decides who gets credit</td></tr><tr><td>Bulbul v4</td><td>Speaks every answer, the reminder and the tour</td></tr><tr><td>Document AI</td><td>Reads a photo of an old paper khata</td></tr><tr><td>Sarvam-Translate</td><td>Wrote the screens in 21 more languages, from Odia to Bodo. Machine-made, not yet checked by native speakers</td></tr></tbody></table>
 <h2>The credit rule, in full</h2>
 <p>Collect first if a promised day has passed, if the oldest udhaar is 45 days old, or if nothing was ever paid back. Otherwise the limit is the most that customer has paid back within 30 days, less what is due now. It is plain code, and the shopkeeper still decides.</p>
 <h2>What we have not proved</h2>
-<ul class="plain"><li>No real shop has used it for a week, so we do not claim rupees saved.</li><li>The scores above are typed sentences. Speech was tested with recorded voices, not in a noisy shop.</li><li>Lines outside Hindi and English have not been checked by native speakers.</li><li>The khata lives in one browser. It does not sync between phones.</li></ul>
+<ul class="plain"><li>No real shop has used it for a week, so we do not claim rupees saved.</li><li>Speech was tested with Sarvam’s own voice and mixed chatter, not with real shopkeepers in a real shop.</li><li>Lines outside Hindi and English have not been checked by native speakers.</li><li>The khata lives in one browser. It does not sync between phones.</li></ul>
 <h2>What is new</h2>
 <p>The first Voice Khata was a smaller project from before this hackathon. The <a href="https://github.com/Atishyy27/voice-khata/tree/sarvam">public history</a> shows each change and its date.</p>
 </main>

@@ -142,6 +142,17 @@ describe("what the counter really says", () => {
     expect(plainSense(e(40), "Mohan ka 40 baaki", start).kind).toBe("add");
     expect(plainSense(e(50, "payment"), "Mohan ko 50 rupaye wapas diye maine", start).entries![0].direction).toBe("credit");
   });
+  // The big check of 29 Dec 2026 caught the model writing one spoken udhaar twice.
+  it("writes an entry the model repeated only as often as the amount was said", () => {
+    const m = (amount: number) => ({ name: "Mohan", nameKey: "mohan", amount, direction: "credit" as const, dayOffset: 0 });
+    const twice = { kind: "add" as const, entries: [m(1200), m(1200)] };
+    expect(plainSense(twice, "मोहन को 1200 रुपये उधार लिखो", start).entries).toHaveLength(1);
+    expect(plainSense(twice, "Mohan ka 1200 aur phir 1200 udhaar", start).entries).toHaveLength(2);
+    expect(plainSense({ kind: "add", entries: [m(100), { ...m(100), name: "Sunita", nameKey: "sunita" }] }, "Mohan aur Sunita dono ko 100", start).entries).toHaveLength(2);
+    expect(plainSense({ kind: "add", entries: [m(40), { ...m(40), name: "Mohan Verma", nameKey: "mohan verma" }] }, "Mohan ko 40 udhaar", start).entries).toHaveLength(1);
+    expect(plainSense({ kind: "add", entries: [m(850), { ...m(850), direction: "payment" }] }, "మోహన్ పేరు మీద 850 రూపాయలు బాకీ", start).kind).toBe("other");
+    expect(plainSense({ kind: "add", entries: [m(50), { ...m(70), direction: "payment" }] }, "Mohan ne 70 diye aur 50 ka saman liya", start).entries).toHaveLength(2);
+  });
   it("reads plain orders to the app without the model", () => {
     expect(appWords("settings kholo")).toEqual({ do: "go", to: "settings" });
     expect(appWords("dark mode band karo")).toEqual({ do: "set", what: "dark", on: false });

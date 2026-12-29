@@ -76,3 +76,16 @@ describe("full 1-99 tables", () => {
     expect(extractAmount("पचहत्तर सौ")).toBe(7500);
   });
 });
+
+// The spoken big check, 29 Dec 2026: "pauna do sau" came back from speech-to-text as "पौना 200" and was written as ₹200.
+describe("a part word before a round number in digits", () => {
+  it("changes that number the way the words would", () => {
+    expect(extractAmounts("लक्ष्मी को पौना 200 रुपये उधार लिखो")).toEqual([175]);
+    expect(extractAmounts("सवा 200")).toEqual([225]);
+    expect(extractAmounts("saadhe 2000")).toEqual([2500]);
+    expect(extractAmounts("डेढ़ 100 रुपये")).toEqual([150]);
+    expect(extractAmounts("मोहन को 300 रुपये")).toEqual([300]);
+    expect(extractAmounts("saadhe 3 baje 200 rupaye")).toEqual([3, 200]);
+  });
+});
+

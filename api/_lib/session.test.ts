@@ -22,6 +22,11 @@ describe("crossCheck", () => {
   it("fixes a correction's amount from the transcript", () => {
     expect(crossCheck({ kind: "correct", fix: { amount: 43 } }, "नहीं, 430")).toEqual({ kind: "correct", fix: { amount: 430 } });
   });
+  it("drops a sum built from numbers he never said, and keeps quantity times rate", () => {
+    const withCalc = (amount: number, calc: string): Intent => ({ kind: "add", entries: [{ ...add(amount).entries![0], calc }] });
+    expect(crossCheck(withCalc(150, "100+50"), "Ramesh ne sava sau rupaye diye").entries![0].amount).toBe(125);
+    expect(crossCheck(withCalc(120, "3*40"), "Ramesh ko teen kilo aalu, 40 wala").entries![0].amount).toBe(120);
+  });
   it("does nothing when the transcript has no amount", () => {
     expect(crossCheck(add(340), "Ramesh ka total kitna hai")).toEqual(add(340));
   });

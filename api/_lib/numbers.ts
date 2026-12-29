@@ -109,9 +109,23 @@ interface Run {
 }
 const fresh = (): Run => ({ total: 0, cur: 0, frac: 0, mult: false, last: "none", n: 0, amb: false });
 
+// Speech-to-text writes "pauna do sau" as "पौना 200": the word still changes the round hundred or thousand after it.
+const PART_BEFORE: [RegExp, (k: number) => number][] = [
+  [/^(sava|savaa|sawa|सवा)$/i, (k) => k + 0.25], [/^(pauna|paune|paun|पौना|पौने|पौन)$/i, (k) => k - 0.25], [/^(saadhe|sadhe|साढ़े|साढे)$/i, (k) => k + 0.5],
+  [/^(dedh|derh|डेढ़|डेढ)$/i, (k) => (k === 1 ? 1.5 : NaN)], [/^(dhai|adhai|arhai|ढाई|अढ़ाई)$/i, (k) => (k === 1 ? 2.5 : NaN)],
+];
+function partWithDigits(text: string): string {
+  return text.replace(/([\p{L}\p{M}]+)\s+(\d+)(?![\d,.])/gu, (all, word: string, digits: string) => {
+    const n = Number(digits), unit = n >= 1000 && n % 1000 === 0 ? 1000 : n >= 100 && n % 100 === 0 ? 100 : 0;
+    const rule = unit ? PART_BEFORE.find(([re]) => re.test(word)) : undefined;
+    const v = rule ? rule[1](n / unit) * unit : NaN;
+    return Number.isInteger(v) && v > 0 ? String(v) : all;
+  });
+}
+
 export function extractAmounts(text: string): number[] {
-  const src = text
-    .replace(/[०-९]/g, (d) => String(d.charCodeAt(0) - 0x0966))
+  const src = partWithDigits(text
+    .replace(/[०-९]/g, (d) => String(d.charCodeAt(0) - 0x0966)))
     .replace(/-/g, " ");
   const raws = src.match(/\d+(?:,\d+)*(?:\.\d+)?|[\p{L}\p{M}]+/gu) ?? [];
   const toks = raws.map(classify);

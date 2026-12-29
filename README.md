@@ -9,6 +9,24 @@ it is 58 days old. Then it writes a polite reminder in Mohan's language, and he 
 **Try it in 60 seconds:** https://khata-bolo.vercel.app/judges has five lines to press. No sign-up, no key. The shop is made
 up: 24 customers and 60 days of udhaar. No microphone? Tap a line, or type.
 
+## For judges, in one table
+
+| What you may want to check | Where to see it |
+|---|---|
+| It works for a stranger in a minute | https://khata-bolo.vercel.app/judges: five lines to press, no sign-up, no key, no microphone needed. Opened inside Instagram or WhatsApp, it moves to Chrome so the mic works |
+| Sarvam is at the heart | Saaras v4 hears, Sarvam 105B reads the turn as JSON, Bulbul v4 Flash speaks, Document AI reads a paper khata photo, Sarvam-Translate wrote 21 screen languages. Table below |
+| It saves a shop real money | "Should I give more?" and "whom do I ask for ₹5,000?" answered by plain code with the reason; the home screen shows money that came back after asking and udhaar over 45 days old |
+| Proof, with denominators | 1,895 of 1,908 typed lines and 254 of 270 spoken lines in 11 languages, every miss listed below |
+| Languages | 25 in the speech picker: 10 full (hi, en, bn, mr, ta, te, gu, kn, ml, pa), 11 beta (Odia, Urdu, Bhojpuri, Maithili, Konkani, Kashmiri, Santali, Tulu, Nepali, Sindhi, Assamese), 4 experimental. Spoken replies and reminders in the 11 Bulbul speaks. Screens hand-written in Hindi and English, and in 21 more languages machine-translated by Sarvam-Translate (not yet reviewed by native speakers) |
+
+| Sarvam product | Its job here | Code |
+|---|---|---|
+| Saaras v4 (realtime) | Hears the shopkeeper while he speaks, with customer names as keyterms | `api/_lib/sarvam.ts` |
+| Sarvam 105B | Turns each sentence into who, how much, which way and which day, as JSON. Never does sums | `api/_lib/parse.ts` |
+| Bulbul v4 Flash | Speaks every answer, the reminder and the spoken tour | `api/_lib/sarvam.ts`, `scripts/story-voice.ts` |
+| Document AI | Reads a photo of an old paper khata, checked row by row | `api/scan.ts` |
+| Sarvam-Translate (`sarvam-translate:v1`) | Wrote the screens in 21 more languages; a line whose `{placeholders}` came back changed stays English | `scripts/make-screens.mjs`, `public/screen/` |
+
 Sarvam Year-End Hackathon, track: **Save More Money**. A small shop loses money when udhaar is forgotten, disputed or
 too awkward to ask for. Voice Khata writes it down, keeps the proof, and asks politely.
 
@@ -128,6 +146,8 @@ Small checks on 28 and 29 Dec 2026, typed or with recorded speech. Not field dat
 
 | Check | Result |
 |---|---|
+| **Big typed check**: 1,908 counter lines in 11 languages, two phrasings each, 36 amounts, amounts in words; "should I give?" must write nothing. Judged on exact person, amount, side and day (`scripts/big-check.mjs`) | **1,895 of 1,908 right**, 11 asked back, 2 wrong: one line filed both as udhaar and as payment (Telugu, Kannada). Since then such a line is not written; he is asked again, with a test. Per language: Hindi 336/336, Odia 156/156, Tamil 156/156, Malayalam 156/156, Punjabi 156/156, Kannada 149/156 (6 asked) |
+| **Big spoken check**: 270 of those lines said by Sarvam's own voice, a quarter over shop chatter, streamed into the app like a phone mic (`scripts/big-voice.ts`) | **254 of 270 right**, 4 asked back, 12 wrong. 2 were ours and are fixed with tests (one line written twice when the name came back in two scripts; "पौना 200" read as 200). 10 were numbers heard wrong by speech-to-text, mostly Kannada dropping the tens (120 heard as 100, 6 of 21 lines); the app reads every amount back, so the shopkeeper hears it. Over shop chatter: 62 of 67. First reply 640 ms after release, median. Run before the two fixes; Sarvam credits then ran out, so it was not repeated |
 | Spoken lines, right amounts (2 Hindi, 1 English, 1 Kannada) | 4 of 4 |
 | The same 4 lines with a broken Sarvam key, on the fallback | 4 of 4 |
 | Silence | no words, no entry |
@@ -140,10 +160,11 @@ Small checks on 28 and 29 Dec 2026, typed or with recorded speech. Not field dat
 | Hidden orders inside a customer's name, 24 tries | 0 obeyed |
 | The same 4-turn "which Ramesh?" conversation, exact balances | 6 of 6 |
 
-Reproduce with `scripts/sarvam-probe.ts`, `scripts/collect-check.ts` and `scripts/chat-check.mjs`. 338 unit tests and types run on every push, and a real browser walks the app on seven screen sizes (`scripts/walk.py`).
+Reproduce with `scripts/sarvam-probe.ts`, `scripts/collect-check.ts` and `scripts/chat-check.mjs`. 341 unit tests and types run on every push, and a real browser walks the app on seven screen sizes (`scripts/walk.py`).
 
 ## Limits
 
+- On 29 Dec our test runs used up the Sarvam credits (voice 323K characters, translation 211K). Until they are topped up, the live link answers on the fallback: Gnani hears and speaks, Groq and Gemini read the turn. Sarvam stays first in the chain and takes over again on its own.
 - Hindi, English and Kannada have been run with recorded speech, and one stranger used it in Telugu. Other languages have replies that native speakers have not reviewed.
 - The reminder lines are machine-written and were checked by translating them back, not by native speakers.
 - The khata lives in one browser and does not sync between devices. Clearing the browser clears it, so the app offers a backup.

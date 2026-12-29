@@ -51,7 +51,9 @@ export function inOrder(amounts: number[], text: string): number[] {
 }
 
 export function crossCheck(raw: Intent, text: string): Intent {
-  const intent = raw.kind === "add" ? { ...raw, entries: raw.entries?.map((e) => { const sum = workOut(/[*+]/.test(e.calc ?? "") || !(e.amount > 0) ? e.calc : undefined, text); if (sum) return { ...e, amount: sum };
+  // A sum built from numbers nobody said ("100+50" for "sava sau", big check 29 Dec 2026) loses to the one amount he said.
+  const spoken = extractAmounts(text), invented = (calc?: string) => spoken.length === 1 && !(calc?.match(/\d+(\.\d+)?/g) ?? []).map(Number).some((x) => spoken.includes(x));
+  const intent = raw.kind === "add" ? { ...raw, entries: raw.entries?.map((e) => { const sum = workOut(/[*+]/.test(e.calc ?? "") || !(e.amount > 0) ? e.calc : undefined, text); if (sum && invented(e.calc)) return { ...e, amount: spoken[0], calc: undefined }; if (sum) return { ...e, amount: sum };
     const price = raw.entries!.length === 1 && !(e.amount > 0) ? priceInWords(text) : null;
     return price ? { ...e, amount: price, calc: "words" } : { ...e, calc: undefined }; }) } : raw;
   // A person he did not name must not decide it either.
@@ -170,6 +172,16 @@ export function plainSense(intent: Intent, text: string, state: SessionState): I
     }
   }
   if (intent.kind !== "add" || !intent.entries?.length) return intent;
+  // The model once wrote "मोहन को 1200 उधार" twice. The same person, amount and way stays only as often as that amount was said.
+  // Compared by the customer it lands on: once it came back as "ମୋହନ" and "Mohan", the same person.
+  const who = (k: string) => { const m = matchCustomers(state.entries, k); return m.length === 1 ? m[0].nameKey : k; };
+  const said = extractAmounts(text), times = new Map<string, number>();
+  const once = intent.entries.filter((e) => { const k = `${who(e.nameKey)}|${e.amount}|${e.direction}`, n = (times.get(k) ?? 0) + 1; times.set(k, n); return n === 1 || n <= said.filter((a) => a === e.amount).length; });
+  if (once.length < intent.entries.length) return plainSense({ ...intent, entries: once }, text, state);
+  // One amount said once but filed both as udhaar and as payment for the same person (big check, Telugu and Kannada):
+  // there is no telling which he meant, so nothing is written and he is asked again.
+  const both = once.some((e) => once.some((f) => f !== e && who(f.nameKey) === who(e.nameKey) && f.amount === e.amount && f.direction !== e.direction && said.filter((a) => a === e.amount).length < 2));
+  if (both) return { kind: "other" };
   // "Kavita ko 50 wapas diye maine": the shop gave the money.
   if (/(^|\s)(maine|humne|मैंने|हमने)(\s|$)/i.test(text) && /(^|\s)(ko|को)(\s|$)/i.test(text) && extractAmounts(text).length === 1) {
     return { ...intent, entries: intent.entries.map((e) => ({ ...e, direction: "credit" as const })) };

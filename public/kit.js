@@ -1,7 +1,8 @@
 // Small parts every widget uses: elements, money, count-up numbers, drag, haptics.
 import { t } from "./i18n.js";
-const rupee = new Intl.NumberFormat("en-IN");
-export const money = (n) => "₹" + rupee.format(Math.abs(n));
+// How amounts look is his choice in Settings: the sign, and 1,00,000 or 100,000.
+let grouped = new Intl.NumberFormat("en-IN"), sign = "₹";
+export const money = (n) => sign + grouped.format(Math.abs(n));
 export const calm = matchMedia("(prefers-reduced-motion: reduce)");
 export const WIDE = matchMedia("(min-width: 1000px)");
 export function el(tag, cls, text) {
@@ -80,6 +81,16 @@ const PREFS = [["dark", "moon"], ["hide", "eye"], ["big", "big"], ["sound", "sou
 let prefs = {};
 try { prefs = JSON.parse(localStorage.getItem("vk-prefs")) || {}; } catch {}
 export const pref = (k) => Boolean(prefs[k]);
+const fmt = () => { sign = prefs.sign ?? "₹"; grouped = new Intl.NumberFormat(prefs.group === "intl" ? "en-US" : "en-IN"); };
+fmt();
+// Two small choices, each shown as what an amount will look like.
+export function moneyLooks(onChange) {
+  const pick = (k, v) => { prefs[k] = v; localStorage.setItem("vk-prefs", JSON.stringify(prefs)); fmt(); buzz(); onChange(); };
+  const n = 125000, sample = (s, g) => s + new Intl.NumberFormat(g === "intl" ? "en-US" : "en-IN").format(n);
+  return tile("w-looks", t("fmtT"), el("p", "sub", t("fmtSign")),
+    pickOne(t("fmtSign"), ["₹", "Rs ", "रु "].map((s) => [s, sample(s, prefs.group)]), sign, (v) => pick("sign", v)), el("p", "sub", t("fmtGroup")),
+    pickOne(t("fmtGroup"), ["in", "intl"].map((g) => [g, sample(sign, g)]), prefs.group === "intl" ? "intl" : "in", (v) => pick("group", v)));
+}
 export function applyPrefs() { for (const [k] of PREFS) document.documentElement.classList.toggle("p-" + k, pref(k)); }
 export function setPref(k, on) {
   prefs[k] = on;

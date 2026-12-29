@@ -21,7 +21,7 @@ const T = {
     spentT: "Spent in {month}", spentToday: "{amt} today.", pace: "About {amt} by month end at this week’s pace.", leftHand: "{left} left your hand. The rest is with friends.", friendsT: "With friends", owesYou: "Owes you", youOwe: "You owe", whereT: "Where it went", entriesT: "Entries", yourShare: "Your share {amt}", gaveBack: "{name} gave back", mineEmptyT: "Nothing spent yet", mineEmptyB: "Say it as it happens, like “chai 20, auto 50”. Split a bill with “Rahul ke saath dinner 1200, aadha mera”.",
     triesMine: ["चाय बीस, ऑटो पचास", "राहुल के साथ डिनर बारह सौ, आधा मेरा", "राहुल ने छह सौ वापस दिए", "इस महीने कितना खर्च हुआ?"], triesOne: ["इसको तीन सौ का उधार दूँ?", "इसके खाते में दो सौ का आटा जोड़ दो", "इसने तीन सौ दिए", "ये शुक्रवार को देगा"],
     cats: { khana: "Food", rashan: "Groceries", "doodh-sabzi": "Milk, vegetables", ghar: "Home", "bijli-paani": "Electricity, water", "phone-recharge": "Phone", safar: "Travel", dawai: "Medicine", padhai: "School", kapde: "Clothes", tyohar: "Festival", "udhaar-diya": "Lent", other: "Other", wapas: "Given back" },
-    backT: "Came back after asking", backSub: "within a week of asking, last 30 days", backRow: "Asked {a}, paid {p}", backNone: "Remind someone. When they pay within a week, it is counted here.",
+    fmtT: "How amounts look", fmtSign: "Money sign", fmtGroup: "Big numbers", kept: "{k} came back after you asked, this month", keptLate: "{l} is more than 45 days old", backT: "Came back after asking", backSub: "within a week of asking, last 30 days", backRow: "Asked {a}, paid {p}", backNone: "Remind someone. When they pay within a week, it is counted here.",
     scanT: "Old paper khata?", scanSub: "Take a photo of a page. Check the rows, then add them.", scanGo: "Photograph a page", scanTry: "Try a sample page", scanning: "Reading the page…", scanCheck: "Check each row against the photo", scanSide: "The reader cannot see which column a number was in. Tap the side on any row that is wrong.", scanAdd: "Add {n} entries", scanNone: "No rows could be read. Try again in better light, with the page flat.", scanLimit: "That is enough pages for this hour.", scanFail: "The page could not be read. Check the network and try again.", scanDone: "{n} entries added", undoAll: "Undo", nameL: "Name", amountL: "Amount", paperNote: "from paper khata",
     shareVoice: "Share voice note", saveVoice: "Save voice note", answered: "Answered in {s} s", limitSug: "Suggested limit, slide to set yours", sayT: "Tap the ball and say", from: "from {n} people",
     tab_today: "Today", tab_customers: "Customers", tab_reports: "Reports", tab_money: "My money", tab_settings: "Settings", dataT: "Your khata", logT: "Help us fix things", logOn: "Send usage steps", logSub: "Which buttons you press, how long answers take and what breaks. Never what you say, names or amounts.",
@@ -60,7 +60,7 @@ const T = {
     spentT: "{month} में खर्च", spentToday: "आज {amt}।", pace: "इस हफ्ते की रफ़्तार से महीने के अंत तक लगभग {amt}।", leftHand: "जेब से {left} गए। बाकी दोस्तों के पास है।", friendsT: "दोस्तों के साथ", owesYou: "से लेने हैं", youOwe: "को देने हैं", whereT: "कहाँ गया", entriesT: "एंट्री", yourShare: "आपका हिस्सा {amt}", gaveBack: "{name} ने लौटाए", mineEmptyT: "अभी कोई खर्च नहीं", mineEmptyB: "जैसे-जैसे खर्च हो, बोलते जाइए: “चाय बीस, ऑटो पचास”। बिल बाँटना हो तो: “राहुल के साथ डिनर बारह सौ, आधा मेरा”।",
     triesMine: ["चाय बीस, ऑटो पचास", "राहुल के साथ डिनर बारह सौ, आधा मेरा", "राहुल ने छह सौ वापस दिए", "इस महीने कितना खर्च हुआ?"], triesOne: ["इसको तीन सौ का उधार दूँ?", "इसके खाते में दो सौ का आटा जोड़ दो", "इसने तीन सौ दिए", "ये शुक्रवार को देगा"],
     cats: { khana: "खाना", rashan: "राशन", "doodh-sabzi": "दूध-सब्ज़ी", ghar: "घर", "bijli-paani": "बिजली-पानी", "phone-recharge": "फ़ोन", safar: "सफ़र", dawai: "दवाई", padhai: "पढ़ाई", kapde: "कपड़े", tyohar: "त्योहार", "udhaar-diya": "उधार दिया", other: "अन्य", wapas: "वापस मिला" },
-    backT: "पूछने पर वापस आया", backSub: "पूछने के एक हफ्ते में, पिछले 30 दिन", backRow: "{a} को पूछा, {p} को मिला", backNone: "किसी को याद दिलाइए। हफ्ते में पैसे आए तो यहाँ जुड़ेंगे।",
+    fmtT: "रकम कैसे दिखे", fmtSign: "पैसे का निशान", fmtGroup: "बड़ी रकम", kept: "{k} इस महीने पूछने पर वापस आए", keptLate: "{l} 45 दिन से ज़्यादा पुराना है", backT: "पूछने पर वापस आया", backSub: "पूछने के एक हफ्ते में, पिछले 30 दिन", backRow: "{a} को पूछा, {p} को मिला", backNone: "किसी को याद दिलाइए। हफ्ते में पैसे आए तो यहाँ जुड़ेंगे।",
     scanT: "पुराना कागज़ी खाता?", scanSub: "पन्ने की फ़ोटो लीजिए। लाइनें जाँचिए, फिर जोड़िए।", scanGo: "पन्ने की फ़ोटो लें", scanTry: "नमूना पन्ना आज़माएँ", scanning: "पन्ना पढ़ रहा हूँ…", scanCheck: "हर लाइन फ़ोटो से मिलाइए", scanSide: "मशीन को नहीं दिखता कि रकम किस खाने में थी। जो गलत हो, उस पर उधार/जमा दबाकर बदलिए।", scanAdd: "{n} एंट्री जोड़ें", scanNone: "कुछ पढ़ा नहीं गया। पन्ना सीधा रखकर अच्छी रोशनी में फिर लीजिए।", scanLimit: "इस घंटे के लिए इतने पन्ने काफ़ी हैं।", scanFail: "पन्ना नहीं पढ़ पाए। नेटवर्क देखकर फिर कोशिश करें।", scanDone: "{n} एंट्री जुड़ गईं", undoAll: "वापस लें", nameL: "नाम", amountL: "रकम", paperNote: "कागज़ी खाते से",
     shareVoice: "आवाज़ भेजें", saveVoice: "आवाज़ सेव करें", answered: "{s} सेकंड में जवाब", limitSug: "सुझाई सीमा, खिसकाकर अपनी रखें", sayT: "गोले को दबाकर बोलिए", from: "{n} लोगों से",
     tab_today: "आज", tab_customers: "ग्राहक", tab_reports: "रिपोर्ट", tab_money: "मेरा पैसा", tab_settings: "सेटिंग", dataT: "आपका खाता", logT: "सुधारने में मदद करें", logOn: "इस्तेमाल के कदम भेजें", logSub: "कौन सा बटन दबा, जवाब में कितनी देर लगी, क्या टूटा। आपकी बात, नाम या रकम कभी नहीं।",
@@ -79,17 +79,30 @@ const T = {
     tries: ["आज किस से पैसे माँगूँ?", "मोहन को पाँच सौ का उधार दूँ?", "रमेश शर्मा का तीन सौ चालीस उधार लिखो", "कल पाँच हज़ार चाहिए, किससे माँगूँ?", "मोहन को याद दिलाओ"], triesReports: ["सबसे ज़्यादा किसका बाकी है?", "इस हफ्ते कितना उधार गया?", "डार्क मोड करो"], triesSettings: ["बड़े अक्षर करो", "रकम छिपा दो", "तमिल में बोलो", "तुम क्या कर सकते हो?"],
   },
 };
+export const TEXT = T;
+// 21 more screen languages, machine-translated by Sarvam-Translate (scripts/make-screens.mjs) and not reviewed by native
+// speakers. Each loads only when picked; a line it lacks shows in English.
+export const MORE_SCREENS = [["bn", "বাংলা"], ["mr", "मराठी"], ["ta", "தமிழ்"], ["te", "తెలుగు"], ["gu", "ગુજરાતી"], ["kn", "ಕನ್ನಡ"], ["ml", "മലയാളം"], ["pa", "ਪੰਜਾਬੀ"], ["or", "ଓଡ଼ିଆ"], ["ur", "اردو"], ["as", "অসমীয়া"], ["ne", "नेपाली"], ["mai", "मैथिली"], ["kok", "कोंकणी"], ["ks", "कॉशुर"], ["sat", "संताली"], ["sd", "सिन्धी"], ["doi", "डोगरी"], ["mni", "মৈতৈলোন্"], ["sa", "संस्कृतम्"], ["brx", "बड़ो"]];
+async function load(l) {
+  if (T[l] || !MORE_SCREENS.some(([c]) => c === l)) return;
+  try { const r = await fetch(`/screen/${l}.json`); if (r.ok) T[l] = await r.json(); } catch {}
+}
 const KEY = "vk-screen";
 let ui = localStorage.getItem(KEY) || ((navigator.language || "").startsWith("hi") ? "hi" : "en");
+await load(ui);
 if (!T[ui]) ui = "en";
 export const screenLang = () => ui;
-export function setScreenLang(l) { ui = T[l] ? l : "en"; localStorage.setItem(KEY, ui); }
-export const t = (key, vars = {}) => (typeof T[ui][key] === "string" ? T[ui][key].replace(/\{(\w+)\}/g, (_, k) => String(vars[k] ?? "")) : T[ui][key]);
-export const niceDate = (d) => new Date(d + "T00:00:00Z").toLocaleDateString(ui === "hi" ? "hi-IN" : "en-IN", { day: "numeric", month: "short", timeZone: "UTC" });
-export const weekday = (d) => new Date(d + "T00:00:00Z").toLocaleDateString(ui === "hi" ? "hi-IN" : "en-IN", { weekday: "short", timeZone: "UTC" });
-export const monthName = (d) => new Date(d + "T00:00:00Z").toLocaleDateString(ui === "hi" ? "hi-IN" : "en-IN", { month: "long", timeZone: "UTC" });
+export async function setScreenLang(l) { await load(l); ui = T[l] ? l : "en"; localStorage.setItem(KEY, ui); }
+const said = (key) => T[ui][key] ?? T.en[key];
+export const t = (key, vars = {}) => (typeof said(key) === "string" ? said(key).replace(/\{(\w+)\}/g, (_, k) => String(vars[k] ?? "")) : said(key));
+const loc = () => (ui === "en" ? "en-IN" : ui + "-IN");
+const dateIn = (d, o) => { try { return new Date(d + "T00:00:00Z").toLocaleDateString(loc(), { ...o, timeZone: "UTC" }); } catch { return new Date(d + "T00:00:00Z").toLocaleDateString("en-IN", { ...o, timeZone: "UTC" }); } };
+export const niceDate = (d) => dateIn(d, { day: "numeric", month: "short" });
+export const weekday = (d) => dateIn(d, { weekday: "short" });
+export const monthName = (d) => dateIn(d, { month: "long" });
 export function paintText(root = document) {
   document.documentElement.lang = ui;
+  document.documentElement.dir = ui === "ur" ? "rtl" : "ltr";
   for (const n of root.querySelectorAll("[data-t]")) n.textContent = t(n.dataset.t);
   for (const n of root.querySelectorAll("[data-label]")) n.setAttribute("aria-label", t(n.dataset.label));
   for (const n of root.querySelectorAll("[data-ph]")) n.placeholder = t(n.dataset.ph);
