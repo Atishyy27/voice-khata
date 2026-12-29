@@ -363,6 +363,7 @@ function onMessage(ev) {
     case "ready":
       clearTimeout(readyTimer);
       ready = true;
+      hearHere = m.hear === false;
       retryMs = 500;
       attempts = 0;
       log("ready", { ms: Math.round(performance.now() - openedAt) });
@@ -407,6 +408,9 @@ function onMessage(ev) {
       });
       break;
     }
+    case "speak_here": // no speech service answered: the phone's own voice reads it
+      if ("speechSynthesis" in window) { const u = new SpeechSynthesisUtterance(m.text); u.lang = m.lang || lang; u.onend = () => { if (!talking) setIdle(); }; speechSynthesis.cancel(); speechSynthesis.speak(u); }
+      break;
     case "say": {
       inFlight = false;
       clearTimeout(turnTimer);
@@ -555,7 +559,28 @@ function openTalk() {
   if (WIDE.matches && !tapped) $("textIn").focus();
 }
 
+// When no speech service answers, the phone's own browser listens, and the words go the same way as typed ones.
+let hearHere = false, phoneEar = null;
+function hearOnPhone() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  document.body.classList.add("talking");
+  if (phoneEar) return phoneEar.stop();
+  if (window.speechSynthesis) speechSynthesis.cancel();
+  if (!SR) { setStatus(t("noMic"), "err"); tour.noMic(); return; }
+  const r = (phoneEar = new SR());
+  let words = "", refused = false;
+  r.lang = lang;
+  r.interimResults = true;
+  r.onresult = (e) => { words = [...e.results].map((x) => x[0].transcript).join(" "); setStatus(words, "listen"); };
+  r.onerror = (e) => { refused = e.error === "not-allowed" || e.error === "service-not-allowed"; log("mic_error", { code: "phone " + e.error }); };
+  r.onend = () => { phoneEar = null; if (words.trim()) sendText(words); else if (refused) { setStatus(t("micHow"), "err"); tour.noMic(); } else setIdle(); };
+  log("press");
+  setStatus(t("listenTap"), "listen");
+  r.start();
+}
+
 async function press() {
+  if (hearHere) return hearOnPhone();
   if (latched) return finish(); // the second tap ends it
   if (held || !lang) return;
   held = true;

@@ -394,8 +394,10 @@ export class Session {
     this.kState = { expenses: validExpenses(m.entries), lastIds: [] };
     this.stt?.close();
     this.stt = this.makeStt();
-    await Promise.all([this.stt.open(), this.tts.warm()]);
-    this.send({ t: "ready" });
+    // The khata must open even when no speech service answers: the phone's own browser then listens and speaks.
+    const [ears] = await Promise.allSettled([this.stt.open(), this.tts.warm()]);
+    if (ears.status === "rejected") console.error(JSON.stringify({ ev: "ears_down", message: String((ears.reason as Error)?.message ?? ears.reason).slice(0, 100) }));
+    this.send({ t: "ready", hear: ears.status === "fulfilled" });
     track("connect", { session: this.sid });
     track("hello", { session: this.sid, lang: this.lang, entries: this.state.entries.length, sheet: this.sheetOn });
     void sheetUrl().then((url) => url && this.send({ t: "sheet_url", url }));
@@ -693,11 +695,11 @@ export class Session {
       });
     } catch (e) {
       // A barge-in already closed this socket and opened a fresh one; only a failure of the live turn resets it.
-      if (turn === this.turn) {
-        this.fail(e, "tts");
-        this.tts.cancel();
-      }
-      return false;
+      if (turn !== this.turn || this.closed) return false;
+      console.error(JSON.stringify({ ev: "voice_down", message: (e as Error).message }));
+      track("voice_down", { session: this.sid, lang: this.lang, error: (e as Error).message });
+      this.tts.cancel();
+      if (!first) this.send({ t: "speak_here", text, lang }); // nothing was heard yet: the phone reads the answer out
     } finally {
       if (turn === this.turn) this.speaking = false;
     }

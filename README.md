@@ -197,7 +197,7 @@ A khata is other people's names, phone numbers and debts. It is built so that th
 | What does our server keep? | Nothing. It holds the khata in memory only while the page is open, to answer him |
 | What can he see leave the phone? | Settings shows **What left this phone, this visit**: seconds of voice sent to be understood, typed sentences, and khata entries shared with the server, counted where they are sent |
 | What do we log? | A random visit id and steps (which button, how long, what kind of reply, errors). Never words, names or amounts. No cookies. One switch in Settings turns even that off |
-| Who hears the voice? | Sarvam, or the fallback if Sarvam does not answer, only to turn speech into words and words into an answer. Customer names go along only as spelling hints |
+| Who hears the voice? | Sarvam, or the fallback if Sarvam does not answer, only to turn speech into words and words into an answer. If no speech service answers, the phone's own browser listens and speaks. Customer names go along only as spelling hints |
 | What about the customer? | A statement travels inside its link, after the `#`, which browsers never send to a server. The customer can hear it read aloud by their own phone, and answer "right" or "something is wrong" in their own WhatsApp |
 | Can someone else use our server? | Another website is refused, and one address gets at most 25 sessions at once and 250 an hour. Pages send a content security policy and refuse to be framed |
 | Does money move through the app? | No. No card details, no payment gateway, no wallet. The statement can carry the shop's own UPI ID; the customer pays from their own UPI app straight to the shop, and the page says the ID was not checked by us |
