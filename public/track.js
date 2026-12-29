@@ -60,7 +60,7 @@ function cameFrom() {
   try { const h = new URL(document.referrer).host; return h === location.host ? undefined : h; } catch { return undefined; }
 }
 // Our own browser tests and the makers' own browsers are marked, so the list shows real visitors.
-const who = { bot: navigator.webdriver || undefined, me: localStorage.getItem("vk-me") === "1" || undefined };
+const who = { inapp: window.__inapp, bot: navigator.webdriver || undefined, me: localStorage.getItem("vk-me") === "1" || undefined };
 addEventListener("load", () => setTimeout(() => {
   const n = performance.getEntriesByType("navigation")[0];
   track("visible", { ms: Math.round(n?.loadEventEnd || performance.now()), net: navigator.connection?.effectiveType || "", w: innerWidth, h: innerHeight, from: cameFrom(), ...who });

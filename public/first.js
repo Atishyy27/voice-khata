@@ -96,6 +96,7 @@ export function createTour({ say, facts, home, speaking }) {
     d.oncancel = () => end();
     d.tabIndex = -1;
     d.showModal();
+    if (window.__inappBar) d.prepend(window.__inappBar());
     d.focus(); // not on Skip, which would open with a focus ring
     track("tour", { what: "story" });
     next();
@@ -170,6 +171,7 @@ export function createTour({ say, facts, home, speaking }) {
     d.oncancel = (e) => { e.preventDefault(); close(); };
     document.body.append(d);
     d.showModal();
+    if (window.__inappBar) d.prepend(window.__inappBar());
     tell(8);
     buzz();
   }
