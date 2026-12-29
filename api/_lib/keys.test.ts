@@ -37,7 +37,9 @@ describe("a key out of credit", () => {
     restKey("only-key", now, 402);
     expect(allResting("SARVAM", now + 5 * 60_000)).toBe(true);
     expect(allResting("SARVAM", now + 11 * 60_000)).toBe(false);
-    restKey("only-key", now, 429);
+    restKey("only-key", now, 429); // a free tier's day used up rests as long
+    expect(allResting("SARVAM", now + 5 * 60_000)).toBe(true);
+    restKey("only-key", now, 401);
     expect(allResting("SARVAM", now + 2 * 60_000)).toBe(false);
   });
 });

@@ -176,7 +176,7 @@ export async function callModel(system: string, text: string, room = { tokens: 5
       }
       const sarvam = model.startsWith("sarvam");
       // Every Sarvam key is out of credit or refused: go straight to the next model instead of asking again.
-      if (sarvam && allResting("SARVAM")) throw new Error(`${model} resting`);
+      if (allResting(sarvam ? "SARVAM" : "GROQ")) throw new Error(`${model} resting`);
       const keys = keyOrder(sarvam ? "SARVAM" : "GROQ");
       if (!keys.length) throw new Error(`no key for ${model}`);
       const ask = (key: string) => fetch(sarvam ? SARVAM_URL : GROQ_URL, {

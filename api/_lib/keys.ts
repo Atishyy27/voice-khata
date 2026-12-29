@@ -19,9 +19,10 @@ export function keyOrder(provider: "SARVAM" | "GROQ" | "GNANI", now = Date.now()
   return [...round.filter(rested), ...round.filter((k) => !rested(k))];
 }
 
-// Out of credit (402) rests ten minutes: it will not come back sooner, and asking costs every turn a delay.
+// Out of credit (402), or a day's requests used up (429 on a free tier), rests ten minutes: it will not come back sooner,
+// and asking costs every turn a delay.
 export function restKey(key: string, now = Date.now(), status = 0) {
-  resting.set(key, now + (status === 402 ? 10 * REST_MS : REST_MS));
+  resting.set(key, now + (status === 402 || status === 429 ? 10 * REST_MS : REST_MS));
 }
 export const allResting = (provider: "SARVAM" | "GROQ" | "GNANI", now = Date.now()) => {
   const keys = keysOf(provider);
