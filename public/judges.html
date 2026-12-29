@@ -51,8 +51,15 @@
 <p>The model changes from run to run. Today’s runs of these sentences scored from 76 to 81 before this one, and the worst got four entries wrong, such as clearing a whole khata for “aadha paisa”. Half payments and amounts in a list are now settled by our code, with a test for each. Earlier the same day, sentences written by a separate tester scored 42 of 60 with 6 wrong amounts; those six are in the 83.</p>
 <h2>What strangers taught us</h2>
 <p>One visitor tapped the ball four times before finding out it had to be held, so now one tap is enough. Another, speaking Telugu, was asked “new customer?” five times before the entry was saved. We found that 8 of 12 natural ways to say yes were not understood, and fixed them. A third corrected himself in Gujarati, “five hundred, no no, four hundred”, and it took “na na” for a customer called Nana. It asked before writing, so no harm was done. Now only the last amount counts: right in 9 of 10 tries across 8 languages, and it asked in the other.</p>
-<h2>Which Sarvam model does what</h2>
-<table class="khata models"><tbody><tr><td>Saaras v4</td><td>Hears the shopkeeper while he speaks</td></tr><tr><td>Sarvam 105B</td><td>Says who, what and which day. It never does the sums or decides who gets credit</td></tr><tr><td>Bulbul v4</td><td>Speaks every answer, the reminder and the tour</td></tr><tr><td>Document AI</td><td>Reads a photo of an old paper khata</td></tr><tr><td>Sarvam-Translate</td><td>Wrote the screens in 21 more languages, from Odia to Bodo. Machine-made, not yet checked by native speakers</td></tr></tbody></table>
+<h2>How one sentence travels</h2>
+<table class="khata models"><thead><tr><th scope="col">Step</th><th scope="col">Sarvam does it</th><th scope="col">If Sarvam fails</th></tr></thead><tbody>
+<tr><td>1. He taps and speaks</td><td>Saaras v4 hears him live, with his customers’ names as hints</td><td>Gnani hears. No mic at all: he taps a line or types</td></tr>
+<tr><td>2. Who, how much, which way, which day</td><td>Sarvam 105B returns it as JSON. It never adds up money</td><td>Groq, then Gemini, with the same instructions</td></tr>
+<tr><td>3. The khata changes</td><td colspan="2">Only our own code, on every path: the amount he said beats the model’s, a line said once is written once, a question writes nothing, every sum and every “give more?” decision is plain code</td></tr>
+<tr><td>4. It answers</td><td>Bulbul v4 speaks, in 11 languages; 14 more through the nearest sister voice</td><td>Gnani speaks. The answer is always on screen too</td></tr>
+<tr><td>Also</td><td>Document AI reads a photo of an old paper khata. Sarvam-Translate wrote the screens in 21 more languages</td><td>-</td></tr>
+</tbody></table>
+<p>The khata stays on the shopkeeper’s phone. The server holds it only while the page is open. A Sarvam key that runs out of credit rests for ten minutes, so the next sentence goes straight to the fallback, and Sarvam takes over again on its own.</p>
 <h2>The credit rule, in full</h2>
 <p>Collect first if a promised day has passed, if the oldest udhaar is 45 days old, or if nothing was ever paid back. Otherwise the limit is the most that customer has paid back within 30 days, less what is due now. It is plain code, and the shopkeeper still decides.</p>
 <h2>What we have not proved</h2>
